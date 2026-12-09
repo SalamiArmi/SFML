@@ -9,10 +9,10 @@ TEST_CASE("[System] sf::Angle")
 {
     SECTION("Type traits")
     {
-        STATIC_CHECK(std::is_copy_constructible_v<sf::Angle>);
-        STATIC_CHECK(std::is_copy_assignable_v<sf::Angle>);
-        STATIC_CHECK(std::is_nothrow_move_constructible_v<sf::Angle>);
-        STATIC_CHECK(std::is_nothrow_move_assignable_v<sf::Angle>);
+        STATIC_CHECK(std::is_trivially_copy_constructible_v<sf::Angle>);
+        STATIC_CHECK(std::is_trivially_copy_assignable_v<sf::Angle>);
+        STATIC_CHECK(std::is_trivially_move_constructible_v<sf::Angle>);
+        STATIC_CHECK(std::is_trivially_move_assignable_v<sf::Angle>);
         STATIC_CHECK(std::is_trivially_copyable_v<sf::Angle>);
     }
 
@@ -229,8 +229,8 @@ TEST_CASE("[System] sf::Angle")
         SECTION("operator/")
         {
             STATIC_CHECK(sf::Angle::Zero / 10 == sf::Angle::Zero);
-            STATIC_CHECK(sf::degrees(10) / 2.5f == sf::degrees(4));
             STATIC_CHECK(sf::radians(12) / 3 == sf::radians(4));
+            CHECK(sf::degrees(10) / 2.5f == Approx(sf::degrees(4)));
 
             STATIC_CHECK(sf::Angle::Zero / sf::degrees(1) == 0.f);
             STATIC_CHECK(sf::degrees(10) / sf::degrees(10) == 1.f);

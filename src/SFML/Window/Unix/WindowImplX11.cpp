@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -483,8 +483,8 @@ WindowImplX11::WindowImplX11(WindowHandle handle) : m_isExternal(true)
 
 ////////////////////////////////////////////////////////////
 WindowImplX11::WindowImplX11(VideoMode mode, const String& title, std::uint32_t style, State state, const ContextSettings& settings) :
-m_fullscreen(state == State::Fullscreen),
-m_cursorGrabbed(m_fullscreen)
+    m_fullscreen(state == State::Fullscreen),
+    m_cursorGrabbed(m_fullscreen)
 {
     using namespace WindowImplX11Impl;
 
@@ -1190,7 +1190,7 @@ void WindowImplX11::requestFocus()
     XWindowAttributes attributes;
     if (XGetWindowAttributes(m_display.get(), m_window, &attributes) == 0)
     {
-        sf::err() << "Failed to check if window is viewable while requesting focus" << std::endl;
+        err() << "Failed to check if window is viewable while requesting focus" << std::endl;
         return; // error getting attribute
     }
 
@@ -1588,7 +1588,7 @@ void WindowImplX11::initialize()
     if (allWindows.empty())
     {
         if (!initRawMouse(m_display.get()))
-            sf::err() << "Failed to initialize raw mouse input" << std::endl;
+            err() << "Failed to initialize raw mouse input" << std::endl;
     }
 
     // Show the window

@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -76,7 +76,7 @@ Texture::Texture() : m_cacheId(TextureImpl::getUniqueId())
 Texture::Texture(const std::filesystem::path& filename, bool sRgb) : Texture()
 {
     if (!loadFromFile(filename, sRgb))
-        throw sf::Exception("Failed to load texture from file");
+        throw Exception("Failed to load texture from file");
 }
 
 
@@ -84,7 +84,7 @@ Texture::Texture(const std::filesystem::path& filename, bool sRgb) : Texture()
 Texture::Texture(const std::filesystem::path& filename, bool sRgb, const IntRect& area) : Texture()
 {
     if (!loadFromFile(filename, sRgb, area))
-        throw sf::Exception("Failed to load texture from file");
+        throw Exception("Failed to load texture from file");
 }
 
 
@@ -92,7 +92,7 @@ Texture::Texture(const std::filesystem::path& filename, bool sRgb, const IntRect
 Texture::Texture(const void* data, std::size_t size, bool sRgb) : Texture()
 {
     if (!loadFromMemory(data, size, sRgb))
-        throw sf::Exception("Failed to load texture from memory");
+        throw Exception("Failed to load texture from memory");
 }
 
 
@@ -100,7 +100,7 @@ Texture::Texture(const void* data, std::size_t size, bool sRgb) : Texture()
 Texture::Texture(const void* data, std::size_t size, bool sRgb, const IntRect& area) : Texture()
 {
     if (!loadFromMemory(data, size, sRgb, area))
-        throw sf::Exception("Failed to load texture from memory");
+        throw Exception("Failed to load texture from memory");
 }
 
 
@@ -108,7 +108,7 @@ Texture::Texture(const void* data, std::size_t size, bool sRgb, const IntRect& a
 Texture::Texture(InputStream& stream, bool sRgb) : Texture()
 {
     if (!loadFromStream(stream, sRgb))
-        throw sf::Exception("Failed to load texture from stream");
+        throw Exception("Failed to load texture from stream");
 }
 
 
@@ -116,7 +116,7 @@ Texture::Texture(InputStream& stream, bool sRgb) : Texture()
 Texture::Texture(InputStream& stream, bool sRgb, const IntRect& area) : Texture()
 {
     if (!loadFromStream(stream, sRgb, area))
-        throw sf::Exception("Failed to load texture from stream");
+        throw Exception("Failed to load texture from stream");
 }
 
 
@@ -124,7 +124,7 @@ Texture::Texture(InputStream& stream, bool sRgb, const IntRect& area) : Texture(
 Texture::Texture(const Image& image, bool sRgb) : Texture()
 {
     if (!loadFromImage(image, sRgb))
-        throw sf::Exception("Failed to load texture from image");
+        throw Exception("Failed to load texture from image");
 }
 
 
@@ -132,7 +132,7 @@ Texture::Texture(const Image& image, bool sRgb) : Texture()
 Texture::Texture(const Image& image, bool sRgb, const IntRect& area) : Texture()
 {
     if (!loadFromImage(image, sRgb, area))
-        throw sf::Exception("Failed to load texture from image");
+        throw Exception("Failed to load texture from image");
 }
 
 
@@ -140,17 +140,17 @@ Texture::Texture(const Image& image, bool sRgb, const IntRect& area) : Texture()
 Texture::Texture(Vector2u size, bool sRgb) : Texture()
 {
     if (!resize(size, sRgb))
-        throw sf::Exception("Failed to create texture");
+        throw Exception("Failed to create texture");
 }
 
 
 ////////////////////////////////////////////////////////////
 Texture::Texture(const Texture& copy) :
-GlResource(copy),
-m_isSmooth(copy.m_isSmooth),
-m_sRgb(copy.m_sRgb),
-m_isRepeated(copy.m_isRepeated),
-m_cacheId(TextureImpl::getUniqueId())
+    GlResource(copy),
+    m_isSmooth(copy.m_isSmooth),
+    m_sRgb(copy.m_sRgb),
+    m_isRepeated(copy.m_isRepeated),
+    m_cacheId(TextureImpl::getUniqueId())
 {
     if (copy.m_texture)
     {
@@ -188,16 +188,16 @@ Texture::~Texture()
 
 ////////////////////////////////////////////////////////////
 Texture::Texture(Texture&& right) noexcept :
-m_size(std::exchange(right.m_size, {})),
-m_actualSize(std::exchange(right.m_actualSize, {})),
-m_texture(std::exchange(right.m_texture, 0)),
-m_isSmooth(std::exchange(right.m_isSmooth, false)),
-m_sRgb(std::exchange(right.m_sRgb, false)),
-m_isRepeated(std::exchange(right.m_isRepeated, false)),
-m_pixelsFlipped(std::exchange(right.m_pixelsFlipped, false)),
-m_fboAttachment(std::exchange(right.m_fboAttachment, false)),
-m_hasMipmap(std::exchange(right.m_hasMipmap, false)),
-m_cacheId(std::exchange(right.m_cacheId, 0))
+    m_size(std::exchange(right.m_size, {})),
+    m_actualSize(std::exchange(right.m_actualSize, {})),
+    m_texture(std::exchange(right.m_texture, 0)),
+    m_isSmooth(std::exchange(right.m_isSmooth, false)),
+    m_sRgb(std::exchange(right.m_sRgb, false)),
+    m_isRepeated(std::exchange(right.m_isRepeated, false)),
+    m_pixelsFlipped(std::exchange(right.m_pixelsFlipped, false)),
+    m_fboAttachment(std::exchange(right.m_fboAttachment, false)),
+    m_hasMipmap(std::exchange(right.m_hasMipmap, false)),
+    m_cacheId(std::exchange(right.m_cacheId, 0))
 {
 }
 
@@ -394,6 +394,10 @@ bool Texture::loadFromImage(const Image& image, bool sRgb, const IntRect& area)
     }
 
     // Load a sub-area of the image
+    assert(area.size.x > 0 && "Area size x cannot be negative");
+    assert(area.size.y > 0 && "Area size y cannot be negative");
+    assert(area.position.x < size.x && "Area position x is out of image bounds");
+    assert(area.position.y < size.y && "Area position y is out of image bounds");
 
     // Adjust the rectangle to the size of the image
     IntRect rectangle    = area;
@@ -931,7 +935,8 @@ void Texture::bind(const Texture* texture, CoordinateType coordinateType)
         glCheck(glBindTexture(GL_TEXTURE_2D, texture->m_texture));
 
         // Check if we need to define a special texture matrix
-        if ((coordinateType == CoordinateType::Pixels) || texture->m_pixelsFlipped)
+        if ((coordinateType == CoordinateType::Pixels) || texture->m_pixelsFlipped ||
+            ((coordinateType == CoordinateType::Normalized) && (texture->m_size != texture->m_actualSize)))
         {
             // clang-format off
             std::array matrix = {1.f, 0.f, 0.f, 0.f,
@@ -946,6 +951,14 @@ void Texture::bind(const Texture* texture, CoordinateType coordinateType)
             {
                 matrix[0] = 1.f / static_cast<float>(texture->m_actualSize.x);
                 matrix[5] = 1.f / static_cast<float>(texture->m_actualSize.y);
+            }
+
+            // If normalized coordinates are used when NPOT textures aren't supported,
+            // then we need to setup scale factors to make the coordinates relative to the actual POT size
+            if ((coordinateType == CoordinateType::Normalized) && (texture->m_size != texture->m_actualSize))
+            {
+                matrix[0] = static_cast<float>(texture->m_size.x) / static_cast<float>(texture->m_actualSize.x);
+                matrix[5] = static_cast<float>(texture->m_size.y) / static_cast<float>(texture->m_actualSize.y);
             }
 
             // If pixels are flipped we must invert the Y axis

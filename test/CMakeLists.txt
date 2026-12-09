@@ -3,11 +3,10 @@ include(FetchContent)
 add_subdirectory(install)
 set_target_warnings(test-sfml-install)
 
-set(CATCH_CONFIG_FAST_COMPILE ON CACHE BOOL "")
 set(CATCH_CONFIG_NO_EXPERIMENTAL_STATIC_ANALYSIS_SUPPORT ON CACHE BOOL "")
 FetchContent_Declare(Catch2
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-    GIT_TAG v3.7.0
+    GIT_TAG v3.9.1
     GIT_SHALLOW ON)
 FetchContent_MakeAvailable(Catch2)
 include(Catch)
@@ -16,8 +15,9 @@ include(Catch)
 target_compile_features(Catch2 PRIVATE cxx_std_17)
 
 # Ensure that Catch2 sources and headers are not analyzed by any tools
-set_target_properties(Catch2 PROPERTIES COMPILE_OPTIONS "" EXPORT_COMPILE_COMMANDS OFF)
+set_target_properties(Catch2 PROPERTIES COMPILE_OPTIONS "" EXPORT_COMPILE_COMMANDS OFF UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 256)
 set_target_properties(Catch2WithMain PROPERTIES EXPORT_COMPILE_COMMANDS OFF)
+set_target_properties(Catch2 Catch2WithMain PROPERTIES FOLDER "Dependencies")
 get_target_property(CATCH2_INCLUDE_DIRS Catch2 INTERFACE_INCLUDE_DIRECTORIES)
 target_include_directories(Catch2 SYSTEM INTERFACE ${CATCH2_INCLUDE_DIRS})
 
@@ -32,7 +32,15 @@ add_library(sfml-test-main STATIC
     TestUtilities/AudioUtil.cpp
 )
 target_include_directories(sfml-test-main PUBLIC TestUtilities)
-target_link_libraries(sfml-test-main PUBLIC SFML::System Catch2::Catch2WithMain)
+target_link_libraries(sfml-test-main PUBLIC SFML::System)
+
+# Main is required on some platforms and is completely removed on others, so we can only depend on it when it exists
+if(TARGET SFML::Main)
+    target_link_libraries(sfml-test-main PUBLIC SFML::Main Catch2::Catch2)
+else()
+    target_link_libraries(sfml-test-main PUBLIC Catch2::Catch2WithMain)
+endif()
+
 set_target_warnings(sfml-test-main)
 
 # set the target flags to use the appropriate C++ standard library
@@ -73,20 +81,40 @@ target_compile_definitions(test-sfml-system PRIVATE
     EXPECTED_SFML_VERSION_IS_RELEASE=$<IF:$<BOOL:${VERSION_IS_RELEASE}>,true,false>
 )
 
+if(XCODE AND SFML_OS_IOS)
+    set(SYSTEM_RESOURCE 
+        System/test.txt
+        System/test2.txt
+        System/test-ń.txt
+        System/test-🐌.txt
+    )
+    target_sources(test-sfml-system PRIVATE ${SYSTEM_RESOURCE})
+    set_source_files_properties(${SYSTEM_RESOURCE} PROPERTIES MACOSX_PACKAGE_LOCATION "System")
+endif()
+
 set(WINDOW_SRC
     Window/Clipboard.test.cpp
     Window/Context.test.cpp
     Window/ContextSettings.test.cpp
-    Window/Cursor.test.cpp
     Window/Event.test.cpp
     Window/GlResource.test.cpp
     Window/Joystick.test.cpp
-    Window/Keyboard.test.cpp
+    Window/Mouse.test.cpp
     Window/VideoMode.test.cpp
-    Window/Vulkan.test.cpp
-    Window/Window.test.cpp
-    Window/WindowBase.test.cpp
 )
+
+if(NOT SFML_OS_IOS)
+    list(APPEND WINDOW_SRC
+        # These modules aren't supported/relevant for iOS
+        Window/Cursor.test.cpp
+        Window/Keyboard.test.cpp
+        Window/Vulkan.test.cpp
+
+        # At the time of writing these tests all pass except the window size ones
+        Window/Window.test.cpp
+        Window/WindowBase.test.cpp
+    )
+endif()
 sfml_add_test(test-sfml-window "${WINDOW_SRC}" SFML::Window)
 
 set(GRAPHICS_SRC
@@ -120,9 +148,35 @@ set(GRAPHICS_SRC
     Graphics/VertexBuffer.test.cpp
     Graphics/View.test.cpp
 )
+if(SFML_OS_WINDOWS)
+    list(APPEND GRAPHICS_SRC
+        Graphics/WindowHandleWin32.test.cpp
+    )
+endif()
 sfml_add_test(test-sfml-graphics "${GRAPHICS_SRC}" SFML::Graphics)
 if(SFML_RUN_DISPLAY_TESTS)
     target_compile_definitions(test-sfml-graphics PRIVATE SFML_RUN_DISPLAY_TESTS)
+endif()
+
+if (XCODE AND SFML_OS_IOS)
+    set(GRAPHICS_RESOURCES
+        Graphics/invalid_shader.vert
+        Graphics/sfml-logo-big.bmp
+        Graphics/sfml-logo-big.gif
+        Graphics/sfml-logo-big.jpg
+        Graphics/sfml-logo-big.png
+        Graphics/sfml-logo-big.psd
+        Graphics/shader-🐌.vert
+        Graphics/shader-ń.vert
+        Graphics/shader.frag
+        Graphics/shader.geom
+        Graphics/shader.vert
+        Graphics/tuffy-🐌.ttf
+        Graphics/tuffy-ń.ttf
+        Graphics/tuffy.ttf
+    )
+    target_sources(test-sfml-graphics PRIVATE ${GRAPHICS_RESOURCES})
+    set_source_files_properties(${GRAPHICS_RESOURCES} MACOSX_PACKAGE_LOCATION "Graphics")
 endif()
 
 set(NETWORK_SRC
@@ -155,6 +209,25 @@ set(AUDIO_SRC
     Audio/SoundStream.test.cpp
 )
 sfml_add_test(test-sfml-audio "${AUDIO_SRC}" SFML::Audio)
+
+if(SFML_OS_IOS)
+    set(AUDIO_RESOURCE
+        Audio/ding-🐌.flac
+        Audio/ding-🐌.mp3
+        Audio/ding-ń.flac
+        Audio/ding-ń.mp3
+        Audio/ding.flac
+        Audio/ding.mp3
+        Audio/doodle_pop-🐌.ogg
+        Audio/doodle_pop-ń.ogg
+        Audio/doodle_pop.ogg
+        Audio/killdeer-🐌.wav
+        Audio/killdeer-ń.wav
+        Audio/killdeer.wav
+    )
+    target_sources(test-sfml-audio PRIVATE ${AUDIO_RESOURCE})
+    set_source_files_properties(${AUDIO_RESOURCE} PROPERTIES MACOSX_PACKAGE_LOCATION "Audio")
+endif()
 
 if(SFML_OS_ANDROID AND DEFINED ENV{LIBCXX_SHARED_SO})
     # Because we can only write to the tmp directory on the Android virtual device we will need to build our directory tree under it

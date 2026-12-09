@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -228,7 +228,7 @@ struct Shader::UniformBinder
 Shader::Shader(const std::filesystem::path& filename, Type type)
 {
     if (!loadFromFile(filename, type))
-        throw sf::Exception("Failed to load shader from file");
+        throw Exception("Failed to load shader from file");
 }
 
 
@@ -236,7 +236,7 @@ Shader::Shader(const std::filesystem::path& filename, Type type)
 Shader::Shader(const std::filesystem::path& vertexShaderFilename, const std::filesystem::path& fragmentShaderFilename)
 {
     if (!loadFromFile(vertexShaderFilename, fragmentShaderFilename))
-        throw sf::Exception("Failed to load shader from files");
+        throw Exception("Failed to load shader from files");
 }
 
 
@@ -246,7 +246,7 @@ Shader::Shader(const std::filesystem::path& vertexShaderFilename,
                const std::filesystem::path& fragmentShaderFilename)
 {
     if (!loadFromFile(vertexShaderFilename, geometryShaderFilename, fragmentShaderFilename))
-        throw sf::Exception("Failed to load shader from files");
+        throw Exception("Failed to load shader from files");
 }
 
 
@@ -254,7 +254,7 @@ Shader::Shader(const std::filesystem::path& vertexShaderFilename,
 Shader::Shader(std::string_view shader, Type type)
 {
     if (!loadFromMemory(shader, type))
-        throw sf::Exception("Failed to load shader from memory");
+        throw Exception("Failed to load shader from memory");
 }
 
 
@@ -262,7 +262,7 @@ Shader::Shader(std::string_view shader, Type type)
 Shader::Shader(std::string_view vertexShader, std::string_view fragmentShader)
 {
     if (!loadFromMemory(vertexShader, fragmentShader))
-        throw sf::Exception("Failed to load shader from memory");
+        throw Exception("Failed to load shader from memory");
 }
 
 
@@ -270,7 +270,7 @@ Shader::Shader(std::string_view vertexShader, std::string_view fragmentShader)
 Shader::Shader(std::string_view vertexShader, std::string_view geometryShader, std::string_view fragmentShader)
 {
     if (!loadFromMemory(vertexShader, geometryShader, fragmentShader))
-        throw sf::Exception("Failed to load shader from memory");
+        throw Exception("Failed to load shader from memory");
 }
 
 
@@ -278,7 +278,7 @@ Shader::Shader(std::string_view vertexShader, std::string_view geometryShader, s
 Shader::Shader(InputStream& stream, Type type)
 {
     if (!loadFromStream(stream, type))
-        throw sf::Exception("Failed to load shader from stream");
+        throw Exception("Failed to load shader from stream");
 }
 
 
@@ -286,7 +286,7 @@ Shader::Shader(InputStream& stream, Type type)
 Shader::Shader(InputStream& vertexShaderStream, InputStream& fragmentShaderStream)
 {
     if (!loadFromStream(vertexShaderStream, fragmentShaderStream))
-        throw sf::Exception("Failed to load shader from streams");
+        throw Exception("Failed to load shader from streams");
 }
 
 
@@ -294,7 +294,7 @@ Shader::Shader(InputStream& vertexShaderStream, InputStream& fragmentShaderStrea
 Shader::Shader(InputStream& vertexShaderStream, InputStream& geometryShaderStream, InputStream& fragmentShaderStream)
 {
     if (!loadFromStream(vertexShaderStream, geometryShaderStream, fragmentShaderStream))
-        throw sf::Exception("Failed to load shader from streams");
+        throw Exception("Failed to load shader from streams");
 }
 
 
@@ -310,10 +310,10 @@ Shader::~Shader()
 
 ////////////////////////////////////////////////////////////
 Shader::Shader(Shader&& source) noexcept :
-m_shaderProgram(std::exchange(source.m_shaderProgram, 0u)),
-m_currentTexture(std::exchange(source.m_currentTexture, -1)),
-m_textures(std::move(source.m_textures)),
-m_uniforms(std::move(source.m_uniforms))
+    m_shaderProgram(std::exchange(source.m_shaderProgram, 0u)),
+    m_currentTexture(std::exchange(source.m_currentTexture, -1)),
+    m_textures(std::move(source.m_textures)),
+    m_uniforms(std::move(source.m_uniforms))
 {
 }
 
@@ -998,7 +998,7 @@ namespace sf
 ////////////////////////////////////////////////////////////
 Shader::Shader(const std::filesystem::path& /* filename */, Type /* type */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
@@ -1006,7 +1006,7 @@ Shader::Shader(const std::filesystem::path& /* filename */, Type /* type */)
 Shader::Shader(const std::filesystem::path& /* vertexShaderFilename */,
                const std::filesystem::path& /* fragmentShaderFilename */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
@@ -1015,42 +1015,42 @@ Shader::Shader(const std::filesystem::path& /* vertexShaderFilename */,
                const std::filesystem::path& /* geometryShaderFilename */,
                const std::filesystem::path& /* fragmentShaderFilename */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
 ////////////////////////////////////////////////////////////
 Shader::Shader(std::string_view /* shader */, Type /* type */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
 ////////////////////////////////////////////////////////////
 Shader::Shader(std::string_view /* vertexShader */, std::string_view /* fragmentShader */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
 ////////////////////////////////////////////////////////////
 Shader::Shader(std::string_view /* vertexShader */, std::string_view /* geometryShader */, std::string_view /* fragmentShader */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
 ////////////////////////////////////////////////////////////
 Shader::Shader(InputStream& /* stream */, Type /* type */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
 ////////////////////////////////////////////////////////////
 Shader::Shader(InputStream& /* vertexShaderStream */, InputStream& /* fragmentShaderStream */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 
@@ -1059,7 +1059,7 @@ Shader::Shader(InputStream& /* vertexShaderStream */,
                InputStream& /* geometryShaderStream */,
                InputStream& /* fragmentShaderStream */)
 {
-    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+    throw Exception("Shaders are not supported with OpenGL ES 1");
 }
 
 

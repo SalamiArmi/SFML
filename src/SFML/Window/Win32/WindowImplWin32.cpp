@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -168,9 +168,9 @@ WindowImplWin32::WindowImplWin32(VideoMode     mode,
                                  std::uint32_t style,
                                  State         state,
                                  const ContextSettings& /*settings*/) :
-m_lastSize(mode.size),
-m_fullscreen(state == State::Fullscreen),
-m_cursorGrabbed(m_fullscreen)
+    m_lastSize(mode.size),
+    m_fullscreen(state == State::Fullscreen),
+    m_cursorGrabbed(m_fullscreen)
 {
     // Set that this process is DPI aware and can handle DPI scaling
     setProcessDpiAware();
@@ -213,7 +213,7 @@ m_cursorGrabbed(m_fullscreen)
 
     // Create the window
     m_handle = CreateWindowW(className,
-                             title.toWideString().c_str(),
+                             reinterpret_cast<const wchar_t*>(title.toUtf16().c_str()),
                              win32Style,
                              left,
                              top,
@@ -358,7 +358,7 @@ void WindowImplWin32::setSize(Vector2u size)
 ////////////////////////////////////////////////////////////
 void WindowImplWin32::setTitle(const String& title)
 {
-    SetWindowTextW(m_handle, title.toWideString().c_str());
+    SetWindowTextW(m_handle, reinterpret_cast<const wchar_t*>(title.toUtf16().c_str()));
 }
 
 
@@ -579,9 +579,13 @@ void WindowImplWin32::grabCursor(bool grabbed)
 ////////////////////////////////////////////////////////////
 Vector2i WindowImplWin32::contentSizeToWindowSize(Vector2u size)
 {
-    // SetWindowPos wants the total size of the window (including title bar and borders) so we have to compute it
+    // SetWindowPos wants the total size of the window (including title bar, borders, and menu) so we have to compute it
+    const auto style   = static_cast<DWORD>(GetWindowLongPtr(m_handle, GWL_STYLE));
+    const BOOL hasMenu = ((style & WS_CHILD) == 0) && GetMenu(m_handle) != nullptr;
+    const auto exStyle = static_cast<DWORD>(GetWindowLongPtr(m_handle, GWL_EXSTYLE));
+
     RECT rectangle = {0, 0, static_cast<long>(size.x), static_cast<long>(size.y)};
-    AdjustWindowRect(&rectangle, static_cast<DWORD>(GetWindowLongPtr(m_handle, GWL_STYLE)), false);
+    AdjustWindowRectEx(&rectangle, style, hasMenu, exStyle);
     const auto width  = rectangle.right - rectangle.left;
     const auto height = rectangle.bottom - rectangle.top;
 

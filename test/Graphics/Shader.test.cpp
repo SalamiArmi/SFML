@@ -422,6 +422,15 @@ TEST_CASE("[Graphics] sf::Shader", skipShaderFullTests())
                   sf::Shader::isGeometryAvailable());
             CHECK(static_cast<bool>(shader.getNativeHandle()) == sf::Shader::isGeometryAvailable());
         }
+
+        SECTION("One shader with non-ASCII filename")
+        {
+            CHECK(shader.loadFromFile(U"Graphics/shader-ń.vert", sf::Shader::Type::Vertex) == sf::Shader::isAvailable());
+            CHECK(static_cast<bool>(shader.getNativeHandle()) == sf::Shader::isAvailable());
+
+            CHECK(shader.loadFromFile(U"Graphics/shader-🐌.vert", sf::Shader::Type::Vertex) == sf::Shader::isAvailable());
+            CHECK(static_cast<bool>(shader.getNativeHandle()) == sf::Shader::isAvailable());
+        }
     }
 
     SECTION("loadFromMemory()")

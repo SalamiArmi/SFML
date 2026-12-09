@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -38,19 +38,13 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
 #include <cstddef>
 #include <cstdint>
 
-
-#ifdef SFML_SYSTEM_ANDROID
-namespace sf::priv
-{
-class ResourceStream;
-}
-#endif
 
 namespace sf
 {
@@ -260,6 +254,8 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Get the kerning offset of two glyphs
     ///
+    /// \deprecated Use the `getKerning(char32_t, char32_t, unsigned int, bool)` overload instead.
+    ///
     /// The kerning is an extra offset (negative) to apply between two
     /// glyphs when rendering them, to make the pair look more "natural".
     /// For example, the pair "AV" have a special kerning to make them
@@ -274,7 +270,66 @@ public:
     /// \return Kerning value for `first` and `second`, in pixels
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] float getKerning(std::uint32_t first, std::uint32_t second, unsigned int characterSize, bool bold = false) const;
+    [[deprecated("Use the getKerning(char32_t, char32_t, unsigned int, bool) overload")]] [[nodiscard]] float getKerning(
+        std::uint32_t first,
+        std::uint32_t second,
+        unsigned int  characterSize,
+        bool          bold = false) const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Get the kerning offset of two glyphs
+    ///
+    /// The kerning is an extra offset (negative) to apply between two
+    /// glyphs when rendering them, to make the pair look more "natural".
+    /// For example, the pair "AV" have a special kerning to make them
+    /// closer than other characters. Most of the glyphs pairs have a
+    /// kerning offset of zero, though.
+    ///
+    /// \param first         Unicode code point of the first character
+    /// \param second        Unicode code point of the second character
+    /// \param characterSize Reference character size
+    /// \param bold          Retrieve the bold version or the regular one?
+    ///
+    /// \return Kerning value for `first` and `second`, in pixels
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] float getKerning(char32_t first, char32_t second, unsigned int characterSize, bool bold = false) const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Get the ascent
+    ///
+    /// The ascent is the largest distance between the baseline and
+    /// the top of all glyphs in the font.
+    ///
+    /// Be aware that there is no uniform definition of how the
+    /// ascent is calculated. It can vary from font to font.
+    ///
+    /// \param characterSize Reference character size
+    ///
+    /// \return Ascent, in pixels
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] float getAscent(unsigned int characterSize) const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Get the descent
+    ///
+    /// The descent is the largest distance between the baseline and
+    /// the bottom of all glyphs in the font.
+    ///
+    /// Be aware that there is no uniform definition of how the
+    /// descent is calculated. It can vary from font to font.
+    ///
+    /// The descent shares the same coordinate system as the
+    /// ascent. This means that it will be negative for distances
+    /// below the baseline.
+    ///
+    /// \param characterSize Reference character size
+    ///
+    /// \return Descent, in pixels
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] float getDescent(unsigned int characterSize) const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the line spacing
@@ -400,6 +455,12 @@ private:
     void cleanup();
 
     ////////////////////////////////////////////////////////////
+    /// \brief Open from stream and print errors with custom message
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] bool openFromStreamImpl(InputStream& stream, std::string_view type);
+
+    ////////////////////////////////////////////////////////////
     /// \brief Find or create the glyphs page corresponding to the given character size
     ///
     /// \param characterSize Reference character size
@@ -457,9 +518,7 @@ private:
     Info                         m_info;           //!< Information about the font
     mutable PageTable            m_pages;          //!< Table containing the glyphs pages by character size
     mutable std::vector<std::uint8_t> m_pixelBuffer; //!< Pixel buffer holding a glyph's pixels before being written to the texture
-#ifdef SFML_SYSTEM_ANDROID
-    std::shared_ptr<priv::ResourceStream> m_stream; //!< Asset file streamer (if loaded from file)
-#endif
+    std::shared_ptr<InputStream> m_stream; //!< Stream for openFromFile and openFromMemory
 };
 
 } // namespace sf

@@ -47,6 +47,8 @@ function(sfml_set_common_ios_properties target)
             MACOSX_BUNDLE ON # Bare executables are not usable on iOS, only bundle applications
             MACOSX_BUNDLE_GUI_IDENTIFIER "org.sfml-dev.${target}" # If missing, trying to launch an example in simulator will make Xcode < 9.3 crash
             MACOSX_BUNDLE_BUNDLE_NAME "${target}"
+            MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION_MAJOR}"
             MACOSX_BUNDLE_LONG_VERSION_STRING "${PROJECT_VERSION}"
         )
     endif()
@@ -59,7 +61,7 @@ endfunction()
 macro(sfml_add_library module)
 
     # parse the arguments
-    cmake_parse_arguments(THIS "STATIC" "" "SOURCES" ${ARGN})
+    cmake_parse_arguments(THIS "STATIC" "DEPENDENCIES" "SOURCES" ${ARGN})
     if(NOT "${THIS_UNPARSED_ARGUMENTS}" STREQUAL "")
         message(FATAL_ERROR "Extra unparsed arguments when calling sfml_add_library: ${THIS_UNPARSED_ARGUMENTS}")
     endif()
@@ -170,8 +172,12 @@ macro(sfml_add_library module)
                                   PDB_NAME "${target}${SFML_PDB_POSTFIX}"
                                   PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
         else()
+            if(NOT ${target} STREQUAL "sfml-main")
+                string(PREPEND SFML_PDB_POSTFIX "-s")
+            endif()
+
             if(SFML_ENABLE_PCH)
-                message(VERBOSE "overriding PDB name for '${target}' with \"sfml-s${SFML_PDB_POSTFIX}\" due to PCH being enabled")
+                message(VERBOSE "overriding PDB name for '${target}' with \"sfml-system\" due to PCH being enabled")
 
                 # For PCH builds with PCH reuse, the PDB name must be the same as the target that's being reused
                 set_target_properties(${target} PROPERTIES
@@ -180,7 +186,7 @@ macro(sfml_add_library module)
             else()
                 # Static libraries have no linker PDBs, thus the compiler PDBs are relevant
                 set_target_properties(${target} PROPERTIES
-                                      COMPILE_PDB_NAME "${target}-s${SFML_PDB_POSTFIX}"
+                                      COMPILE_PDB_NAME "${target}${SFML_PDB_POSTFIX}"
                                       COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
             endif()
         endif()
@@ -218,12 +224,51 @@ macro(sfml_add_library module)
         set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
     endif()
 
-    # add the install rule
-    install(TARGETS ${target} EXPORT SFMLConfigExport
+    if(BUILD_SHARED_LIBS)
+        set(config_name "Shared")
+    else()
+        set(config_name "Static")
+    endif()
+
+    # install the target and create export-set
+    install(TARGETS ${target} EXPORT SFML${module}${config_name}Targets
             RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT bin
             LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT bin
             ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT devel
             FRAMEWORK DESTINATION "." COMPONENT bin)
+
+    # install pkgconfig
+    if(SFML_INSTALL_PKGCONFIG_FILES)
+        configure_file(
+            "${PROJECT_SOURCE_DIR}/tools/pkg-config/${target}.pc.in"
+            "${CMAKE_CURRENT_BINARY_DIR}/tools/pkg-config/${target}.pc"
+            @ONLY)
+        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tools/pkg-config/${target}.pc"
+            DESTINATION "${SFML_PKGCONFIG_INSTALL_DIR}")
+    endif()
+
+    # because the frameworks directory hierarchy has to be set up before any target files
+    # are installed we can't call install(EXPORT ...Targets) here
+    # this is because frameworks are only set up after all modules directories have already been added
+    # sfml_export_targets() is called after the frameworks are set up so we will have to
+    # save all modules to a global property and read it out to call install(EXPORT ...Targets)
+    # for each module in sfml_export_targets(), see below
+    get_property(SFML_ADD_LIBRARY_MODULES GLOBAL PROPERTY SFML_ADD_LIBRARY_MODULES_PROPERTY)
+    list(APPEND SFML_ADD_LIBRARY_MODULES ${module})
+    set_property(GLOBAL PROPERTY SFML_ADD_LIBRARY_MODULES_PROPERTY "${SFML_ADD_LIBRARY_MODULES}")
+
+    # when static linking, generate and install dependency configuration
+    if(NOT BUILD_SHARED_LIBS AND THIS_DEPENDENCIES)
+        # if we are building static libraries, generate and install dependencies config file
+        include(CMakePackageConfigHelpers)
+
+        configure_package_config_file("${THIS_DEPENDENCIES}" "${CMAKE_CURRENT_BINARY_DIR}/SFML${module}Dependencies.cmake"
+            INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/SFML")
+
+        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/SFML${module}Dependencies.cmake"
+                DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/SFML
+                COMPONENT devel)
+    endif()
 
     # add <project>/include as public include directory
     target_include_directories(${target}
@@ -241,18 +286,21 @@ macro(sfml_add_library module)
         target_compile_definitions(${target} PUBLIC "SFML_STATIC")
     endif()
 
+    # Enable support for UTF-8 characters in source code
+    if(SFML_COMPILER_MSVC)
+        target_compile_options(${target} PRIVATE /utf-8)
+    endif()
 endmacro()
 
 # add a new target which is a SFML example
 # example: sfml_add_example(ftp
 #                           SOURCES ftp.cpp ...
 #                           BUNDLE_RESOURCES MainMenu.nib ...    # Files to be added in target but not installed next to the executable
-#                           DEPENDS SFML::Network
-#                           RESOURCES_DIR resources)             # A directory to install next to the executable and sources
+#                           DEPENDS SFML::Network)
 macro(sfml_add_example target)
 
     # parse the arguments
-    cmake_parse_arguments(THIS "GUI_APP" "RESOURCES_DIR" "SOURCES;BUNDLE_RESOURCES;DEPENDS" ${ARGN})
+    cmake_parse_arguments(THIS "GUI_APP" "" "SOURCES;BUNDLE_RESOURCES;DEPENDS" ${ARGN})
 
     # set a source group for the source files
     source_group("" FILES ${THIS_SOURCES})
@@ -318,6 +366,11 @@ macro(sfml_add_example target)
     if(SFML_OS_WINDOWS AND SFML_USE_MESA3D)
         add_dependencies(${target} "install-mesa3d")
     endif()
+
+    # Enable support for UTF-8 characters in source code
+    if(SFML_COMPILER_MSVC)
+        target_compile_options(${target} PRIVATE /utf-8)
+    endif()
 endmacro()
 
 # add a new target which is a SFML test
@@ -330,7 +383,7 @@ function(sfml_add_test target SOURCES DEPENDS)
     source_group("" FILES ${SOURCES})
 
     # create the target
-    add_executable(${target} ${SOURCES})
+    add_executable(${target} ${SOURCES} ${PROJECT_SOURCE_DIR}/test/main.cpp)
 
     # enable precompiled headers
     if (SFML_ENABLE_PCH)
@@ -344,8 +397,13 @@ function(sfml_add_test target SOURCES DEPENDS)
     # set the target flags to use the appropriate C++ standard library
     sfml_set_stdlib(${target})
 
-    # set the Visual Studio startup path for debugging
-    set_target_properties(${target} PROPERTIES VS_DEBUGGER_WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_target_properties(${target} PROPERTIES
+        VS_DEBUGGER_WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} # set the Visual Studio startup path for debugging
+        VS_DEBUGGER_COMMAND_ARGUMENTS "-b" # Break into debugger
+
+        XCODE_GENERATE_SCHEME ON # Required to set arguments
+        XCODE_SCHEME_ARGUMENTS "-b" # Break into debugger
+    )
 
     # link the target to its SFML dependencies
     target_link_libraries(${target} PRIVATE ${DEPENDS} sfml-test-main)
@@ -375,12 +433,22 @@ function(sfml_add_test target SOURCES DEPENDS)
         endif()
     endif()
 
+    # Required to actually run the tests
+    if(SFML_OS_IOS)
+        sfml_set_common_ios_properties(${target})
+    endif()
+
+    # Enable support for UTF-8 characters in source code
+    if(SFML_COMPILER_MSVC)
+        target_compile_options(${target} PRIVATE /utf-8)
+    endif()
+
     # Add the test
     catch_discover_tests(${target} WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 endfunction()
 
-# Generate a SFMLConfig.cmake file (and associated files) from the targets registered against
-# the EXPORT name "SFMLConfigExport" (EXPORT parameter of install(TARGETS))
+# Generate a SFMLConfig.cmake file (and associated files) from the targets registered
+# in SFML_ADD_LIBRARY_MODULES_PROPERTY (EXPORT parameter of install(TARGETS))
 function(sfml_export_targets)
     # CMAKE_CURRENT_LIST_DIR or CMAKE_CURRENT_SOURCE_DIR not usable for files that are to be included like this one
     set(CURRENT_DIR "${PROJECT_SOURCE_DIR}/cmake")
@@ -390,13 +458,6 @@ function(sfml_export_targets)
                                      VERSION ${PROJECT_VERSION}
                                      COMPATIBILITY SameMajorVersion)
 
-    if(BUILD_SHARED_LIBS)
-        set(config_name "Shared")
-    else()
-        set(config_name "Static")
-    endif()
-    set(targets_config_filename "SFML${config_name}Targets.cmake")
-
     if(SFML_BUILD_FRAMEWORKS)
         set(config_package_location "SFML.framework/Resources/CMake")
     else()
@@ -404,15 +465,21 @@ function(sfml_export_targets)
     endif()
     configure_package_config_file("${CURRENT_DIR}/SFMLConfig.cmake.in" "${CMAKE_CURRENT_BINARY_DIR}/SFMLConfig.cmake"
         INSTALL_DESTINATION "${config_package_location}")
-    configure_package_config_file("${CURRENT_DIR}/SFMLConfigDependencies.cmake.in" "${CMAKE_CURRENT_BINARY_DIR}/SFMLConfigDependencies.cmake"
-        INSTALL_DESTINATION "${config_package_location}")
 
-    install(EXPORT SFMLConfigExport
-            FILE ${targets_config_filename}
-            DESTINATION ${config_package_location})
+    # generate and install export files for all modules that were added to the list in sfml_add_library()
+    if(BUILD_SHARED_LIBS)
+        set(config_name "Shared")
+    else()
+        set(config_name "Static")
+    endif()
+    get_property(SFML_ADD_LIBRARY_MODULES GLOBAL PROPERTY SFML_ADD_LIBRARY_MODULES_PROPERTY)
+    foreach(module ${SFML_ADD_LIBRARY_MODULES})
+        install(EXPORT SFML${module}${config_name}Targets
+                FILE SFML${module}${config_name}Targets.cmake
+                DESTINATION ${config_package_location})
+    endforeach()
 
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/SFMLConfig.cmake"
-                  "${CMAKE_CURRENT_BINARY_DIR}/SFMLConfigDependencies.cmake"
                   "${CMAKE_CURRENT_BINARY_DIR}/SFMLConfigVersion.cmake"
             DESTINATION ${config_package_location}
             COMPONENT devel)

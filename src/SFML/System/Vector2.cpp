@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -95,8 +95,8 @@ Vector2<T> Vector2<T>::projectedOnto(Vector2<T> axis) const
 ////////////////////////////////////////////////////////////
 template <typename T>
 Vector2<T>::Vector2(T r, Angle phi) :
-x(r * static_cast<T>(std::cos(phi.asRadians()))),
-y(r * static_cast<T>(std::sin(phi.asRadians())))
+    x(r * static_cast<T>(std::cos(phi.asRadians()))),
+    y(r * static_cast<T>(std::sin(phi.asRadians())))
 {
     static_assert(std::is_floating_point_v<T>, "Vector2::Vector2(T, Angle) is only supported for floating point types");
 }

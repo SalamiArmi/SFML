@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Marco Antognini (antognini.marco@gmail.com),
+// Copyright (C) 2007-2025 Marco Antognini (antognini.marco@gmail.com),
 //                         Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -40,18 +40,17 @@ namespace sf::priv
 ////////////////////////////////////////////////////////////
 std::vector<VideoMode> VideoModeImpl::getFullscreenModes()
 {
-    std::vector<VideoMode> modes;
-
     // Retrieve all modes available for main screen only.
     CFArrayRef cgmodes = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nullptr);
 
     if (cgmodes == nullptr)
     {
-        sf::err() << "Couldn't get VideoMode for main display." << std::endl;
-        return modes;
+        err() << "Couldn't get VideoMode for main display." << std::endl;
+        return {};
     }
 
-    const VideoMode desktop = getDesktopMode();
+    const VideoMode        desktop = getDesktopMode();
+    std::vector<VideoMode> modes   = {desktop};
 
     // Loop on each mode and convert it into a sf::VideoMode object.
     const CFIndex modesCount = CFArrayGetCount(cgmodes);

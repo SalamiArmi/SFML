@@ -7,10 +7,10 @@
 #include <SFML/System/FileInputStream.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <GraphicsUtil.hpp>
 #include <WindowUtil.hpp>
-#include <fstream>
 #include <type_traits>
 
 TEST_CASE("[Graphics] sf::Font", runDisplayTests())
@@ -53,10 +53,10 @@ TEST_CASE("[Graphics] sf::Font", runDisplayTests())
                 CHECK(glyph.rsbDelta == 16);
                 CHECK(glyph.bounds == sf::FloatRect({0, -12}, {8, 12}));
                 CHECK(glyph.textureRect == sf::IntRect({2, 5}, {8, 12}));
-                CHECK(font.hasGlyph(0x41));
-                CHECK(font.hasGlyph(0xC0));
-                CHECK(font.getKerning(0x41, 0x42, 12) == -1);
-                CHECK(font.getKerning(0x43, 0x44, 24, true) == 0);
+                CHECK(font.hasGlyph(U'A'));
+                CHECK(font.hasGlyph(U'À'));
+                CHECK(font.getKerning(U'A', U'B', 12) == -1);
+                CHECK(font.getKerning(U'C', U'D', 24, true) == 0);
                 CHECK(font.getLineSpacing(24) == 30);
                 CHECK(font.getUnderlinePosition(36) == Approx(2.20312f));
                 CHECK(font.getUnderlineThickness(48) == Approx(1.17188f));
@@ -90,10 +90,10 @@ TEST_CASE("[Graphics] sf::Font", runDisplayTests())
                 CHECK(glyph.rsbDelta == 16);
                 CHECK(glyph.bounds == sf::FloatRect({0, -12}, {8, 12}));
                 CHECK(glyph.textureRect == sf::IntRect({2, 5}, {8, 12}));
-                CHECK(font.hasGlyph(0x41));
-                CHECK(font.hasGlyph(0xC0));
-                CHECK(font.getKerning(0x41, 0x42, 12) == -1);
-                CHECK(font.getKerning(0x43, 0x44, 24, true) == 0);
+                CHECK(font.hasGlyph(U'A'));
+                CHECK(font.hasGlyph(U'À'));
+                CHECK(font.getKerning(U'A', U'B', 12) == -1);
+                CHECK(font.getKerning(U'C', U'D', 24, true) == 0);
                 CHECK(font.getLineSpacing(24) == 30);
                 CHECK(font.getUnderlinePosition(36) == Approx(2.20312f));
                 CHECK(font.getUnderlineThickness(48) == Approx(1.17188f));
@@ -118,10 +118,10 @@ TEST_CASE("[Graphics] sf::Font", runDisplayTests())
             CHECK(glyph.rsbDelta == 16);
             CHECK(glyph.bounds == sf::FloatRect({0, -12}, {8, 12}));
             CHECK(glyph.textureRect == sf::IntRect({2, 5}, {8, 12}));
-            CHECK(font.hasGlyph(0x41));
-            CHECK(font.hasGlyph(0xC0));
-            CHECK(font.getKerning(0x41, 0x42, 12) == -1);
-            CHECK(font.getKerning(0x43, 0x44, 24, true) == 0);
+            CHECK(font.hasGlyph(U'A'));
+            CHECK(font.hasGlyph(U'À'));
+            CHECK(font.getKerning(U'A', U'B', 12) == -1);
+            CHECK(font.getKerning(U'C', U'D', 24, true) == 0);
             CHECK(font.getLineSpacing(24) == 30);
             CHECK(font.getUnderlinePosition(36) == Approx(2.20312f));
             CHECK(font.getUnderlineThickness(48) == Approx(1.17188f));
@@ -146,7 +146,11 @@ TEST_CASE("[Graphics] sf::Font", runDisplayTests())
 
         SECTION("Successful load")
         {
-            REQUIRE(font.openFromFile("Graphics/tuffy.ttf"));
+            const std::u32string        filenameSuffix = GENERATE(U"", U"-ń", U"-🐌");
+            const std::filesystem::path filename       = U"Graphics/tuffy" + filenameSuffix + U".ttf";
+            INFO("Filename: " << reinterpret_cast<const char*>(filename.u8string().c_str()));
+
+            REQUIRE(font.openFromFile(filename));
             CHECK(font.getInfo().family == "Tuffy");
             const auto& glyph = font.getGlyph(0x45, 16, false);
             CHECK(glyph.advance == 9);
@@ -154,10 +158,10 @@ TEST_CASE("[Graphics] sf::Font", runDisplayTests())
             CHECK(glyph.rsbDelta == 16);
             CHECK(glyph.bounds == sf::FloatRect({0, -12}, {8, 12}));
             CHECK(glyph.textureRect == sf::IntRect({2, 5}, {8, 12}));
-            CHECK(font.hasGlyph(0x41));
-            CHECK(font.hasGlyph(0xC0));
-            CHECK(font.getKerning(0x41, 0x42, 12) == -1);
-            CHECK(font.getKerning(0x43, 0x44, 24, true) == 0);
+            CHECK(font.hasGlyph(U'A'));
+            CHECK(font.hasGlyph(U'À'));
+            CHECK(font.getKerning(U'A', U'B', 12) == -1);
+            CHECK(font.getKerning(U'C', U'D', 24, true) == 0);
             CHECK(font.getLineSpacing(24) == 30);
             CHECK(font.getUnderlinePosition(36) == Approx(2.20312f));
             CHECK(font.getUnderlineThickness(48) == Approx(1.17188f));
@@ -193,10 +197,10 @@ TEST_CASE("[Graphics] sf::Font", runDisplayTests())
             CHECK(glyph.rsbDelta == 16);
             CHECK(glyph.bounds == sf::FloatRect({0, -12}, {8, 12}));
             CHECK(glyph.textureRect == sf::IntRect({2, 5}, {8, 12}));
-            CHECK(font.hasGlyph(0x41));
-            CHECK(font.hasGlyph(0xC0));
-            CHECK(font.getKerning(0x41, 0x42, 12) == -1);
-            CHECK(font.getKerning(0x43, 0x44, 24, true) == 0);
+            CHECK(font.hasGlyph(U'A'));
+            CHECK(font.hasGlyph(U'À'));
+            CHECK(font.getKerning(U'A', U'B', 12) == -1);
+            CHECK(font.getKerning(U'C', U'D', 24, true) == 0);
             CHECK(font.getLineSpacing(24) == 30);
             CHECK(font.getUnderlinePosition(36) == Approx(2.20312f));
             CHECK(font.getUnderlineThickness(48) == Approx(1.17188f));
@@ -231,10 +235,10 @@ TEST_CASE("[Graphics] sf::Font", runDisplayTests())
             CHECK(glyph.rsbDelta == 16);
             CHECK(glyph.bounds == sf::FloatRect({0, -12}, {8, 12}));
             CHECK(glyph.textureRect == sf::IntRect({2, 5}, {8, 12}));
-            CHECK(font.hasGlyph(0x41));
-            CHECK(font.hasGlyph(0xC0));
-            CHECK(font.getKerning(0x41, 0x42, 12) == -1);
-            CHECK(font.getKerning(0x43, 0x44, 24, true) == 0);
+            CHECK(font.hasGlyph(U'A'));
+            CHECK(font.hasGlyph(U'À'));
+            CHECK(font.getKerning(U'A', U'B', 12) == -1);
+            CHECK(font.getKerning(U'C', U'D', 24, true) == 0);
             CHECK(font.getLineSpacing(24) == 30);
             CHECK(font.getUnderlinePosition(36) == Approx(2.20312f));
             CHECK(font.getUnderlineThickness(48) == Approx(1.17188f));

@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -32,20 +32,20 @@ namespace sf
 {
 ////////////////////////////////////////////////////////////
 constexpr Color::Color(std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha) :
-r(red),
-g(green),
-b(blue),
-a(alpha)
+    r(red),
+    g(green),
+    b(blue),
+    a(alpha)
 {
 }
 
 
 ////////////////////////////////////////////////////////////
 constexpr Color::Color(std::uint32_t color) :
-r(static_cast<std::uint8_t>((color & 0xff000000) >> 24)),
-g(static_cast<std::uint8_t>((color & 0x00ff0000) >> 16)),
-b(static_cast<std::uint8_t>((color & 0x0000ff00) >> 8)),
-a(static_cast<std::uint8_t>(color & 0x000000ff))
+    r(static_cast<std::uint8_t>((color & 0xff'00'00'00) >> 24)),
+    g(static_cast<std::uint8_t>((color & 0x00'ff'00'00) >> 16)),
+    b(static_cast<std::uint8_t>((color & 0x00'00'ff'00) >> 8)),
+    a(static_cast<std::uint8_t>((color & 0x00'00'00'ff) >> 0))
 {
 }
 

@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2025 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -110,9 +110,9 @@ namespace sf
 {
 ////////////////////////////////////////////////////////////
 Text::Text(const Font& font, String string, unsigned int characterSize) :
-m_string(std::move(string)),
-m_font(&font),
-m_characterSize(characterSize)
+    m_string(std::move(string)),
+    m_font(&font),
+    m_characterSize(characterSize)
 {
 }
 
@@ -194,8 +194,8 @@ void Text::setFillColor(Color color)
         // (if geometry is updated anyway, we can skip this step)
         if (!m_geometryNeedUpdate)
         {
-            for (std::size_t i = 0; i < m_vertices.getVertexCount(); ++i)
-                m_vertices[i].color = m_fillColor;
+            for (auto& vertex : m_vertices)
+                vertex.color = m_fillColor;
         }
     }
 }
@@ -212,8 +212,8 @@ void Text::setOutlineColor(Color color)
         // (if geometry is updated anyway, we can skip this step)
         if (!m_geometryNeedUpdate)
         {
-            for (std::size_t i = 0; i < m_outlineVertices.getVertexCount(); ++i)
-                m_outlineVertices[i].color = m_outlineColor;
+            for (auto& vertex : m_outlineVertices)
+                vertex.color = m_outlineColor;
         }
     }
 }
@@ -303,11 +303,11 @@ Vector2f Text::findCharacterPos(std::size_t index) const
     const TextLayoutStats stats = getTextLayoutStats(m_style, m_font, m_characterSize, m_letterSpacingFactor, m_lineSpacingFactor);
 
     // Compute the position
-    Vector2f      position;
-    std::uint32_t prevChar = 0;
+    Vector2f position;
+    char32_t prevChar = 0;
     for (std::size_t i = 0; i < index; ++i)
     {
-        const std::uint32_t curChar = m_string[i];
+        const auto curChar = m_string[i];
 
         // Apply the kerning offset
         position.x += m_font->getKerning(prevChar, curChar, m_characterSize, stats.isBold);
@@ -468,12 +468,12 @@ void Text::ensureGeometryUpdate() const
     auto        y           = static_cast<float>(m_characterSize);
 
     // Create one quad for each character
-    auto          minX     = static_cast<float>(m_characterSize);
-    auto          minY     = static_cast<float>(m_characterSize);
-    float         maxX     = 0.f;
-    float         maxY     = 0.f;
-    std::uint32_t prevChar = 0;
-    for (const std::uint32_t curChar : m_string)
+    auto     minX     = static_cast<float>(m_characterSize);
+    auto     minY     = static_cast<float>(m_characterSize);
+    float    maxX     = 0.f;
+    float    maxY     = 0.f;
+    char32_t prevChar = 0;
+    for (const auto curChar : m_string)
     {
         // Skip the \r char to avoid weird graphical issues
         if (curChar == U'\r')

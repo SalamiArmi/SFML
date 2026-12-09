@@ -70,7 +70,11 @@ find_package(Threads REQUIRED)
 
 # define the sfml-system target
 sfml_add_library(System
-                 SOURCES ${SRC} ${PLATFORM_SRC})
+                 SOURCES ${SRC} ${PLATFORM_SRC}
+                 DEPENDENCIES "Dependencies.cmake.in")
+
+# cpp-unicodelib sources
+target_include_directories(sfml-system SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/cpp-unicodelib")
 
 # enable precompiled headers
 if (SFML_ENABLE_PCH)
