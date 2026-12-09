@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -57,8 +57,8 @@ String ClipboardImpl::getString()
 ////////////////////////////////////////////////////////////
 void ClipboardImpl::setString(const String& text)
 {
-    std::basic_string<std::uint8_t> utf8 = text.toUtf8();
-    NSString* const                 data = [[NSString alloc]
+    const auto      utf8 = text.toUtf8();
+    NSString* const data = [[NSString alloc]
         initWithBytes:utf8.data()
                length:utf8.length()
              encoding:NSUTF8StringEncoding];

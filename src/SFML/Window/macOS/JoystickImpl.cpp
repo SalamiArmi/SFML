@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Marco Antognini (antognini.marco@gmail.com),
+// Copyright (C) 2007-2024 Marco Antognini (antognini.marco@gmail.com),
 //                         Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -71,7 +71,7 @@ unsigned int getDeviceUint(IOHIDDeviceRef ref, CFStringRef prop, unsigned int in
     CFTypeRef typeRef = IOHIDDeviceGetProperty(ref, prop);
     if (typeRef && (CFGetTypeID(typeRef) == CFNumberGetTypeID()))
     {
-        SInt32 value;
+        SInt32 value = 0;
         CFNumberGetValue(static_cast<CFNumberRef>(typeRef), kCFNumberSInt32Type, &value);
         return static_cast<unsigned int>(value);
     }
@@ -85,10 +85,6 @@ unsigned int getDeviceUint(IOHIDDeviceRef ref, CFStringRef prop, unsigned int in
 
 namespace sf::priv
 {
-////////////////////////////////////////////////////////////
-JoystickImpl::Location JoystickImpl::m_locationIDs[sf::Joystick::Count] = {0};
-
-
 ////////////////////////////////////////////////////////////
 void JoystickImpl::initialize()
 {

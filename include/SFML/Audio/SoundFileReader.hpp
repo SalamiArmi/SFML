@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -29,7 +29,10 @@
 ////////////////////////////////////////////////////////////
 #include <SFML/Audio/Export.hpp>
 
+#include <SFML/Audio/SoundChannel.hpp>
+
 #include <optional>
+#include <vector>
 
 #include <cstdint>
 
@@ -51,9 +54,10 @@ public:
     ////////////////////////////////////////////////////////////
     struct Info
     {
-        std::uint64_t sampleCount{};  //!< Total number of samples in the file
-        unsigned int  channelCount{}; //!< Number of channels of the sound
-        unsigned int  sampleRate{};   //!< Samples rate of the sound, in samples per second
+        std::uint64_t             sampleCount{};  //!< Total number of samples in the file
+        unsigned int              channelCount{}; //!< Number of channels of the sound
+        unsigned int              sampleRate{};   //!< Samples rate of the sound, in samples per second
+        std::vector<SoundChannel> channelMap;     //!< Map of position in sample frame to sound channel
     };
 
     ////////////////////////////////////////////////////////////

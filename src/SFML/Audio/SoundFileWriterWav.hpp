@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -31,6 +31,8 @@
 
 #include <filesystem>
 #include <fstream>
+
+#include <cstdint>
 
 
 namespace sf::priv
@@ -64,11 +66,15 @@ public:
     /// \param filename     Path of the file to open
     /// \param sampleRate   Sample rate of the sound
     /// \param channelCount Number of channels of the sound
+    /// \param channelMap   Map of position in sample frame to sound channel
     ///
     /// \return True if the file was successfully opened
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool open(const std::filesystem::path& filename, unsigned int sampleRate, unsigned int channelCount) override;
+    [[nodiscard]] bool open(const std::filesystem::path&     filename,
+                            unsigned int                     sampleRate,
+                            unsigned int                     channelCount,
+                            const std::vector<SoundChannel>& channelMap) override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Write audio samples to the open file
@@ -85,9 +91,10 @@ private:
     ///
     /// \param sampleRate   Sample rate of the sound
     /// \param channelCount Number of channels of the sound
+    /// \param channelMask  Channel mask bits if we are writing extensible header
     ///
     ////////////////////////////////////////////////////////////
-    void writeHeader(unsigned int sampleRate, unsigned int channelCount);
+    void writeHeader(unsigned int sampleRate, unsigned int channelCount, unsigned int channelMask);
 
     ////////////////////////////////////////////////////////////
     /// \brief Close the file
@@ -98,7 +105,9 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    std::ofstream m_file; //!< File stream to write to
+    std::ofstream m_file;             //!< File stream to write to
+    unsigned int  m_channelCount{};   //!< Channel count of the sound being written
+    std::size_t   m_remapTable[18]{}; //!< Table we use to remap source to target channel order
 };
 
 } // namespace sf::priv

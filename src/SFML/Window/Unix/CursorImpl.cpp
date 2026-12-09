@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -60,8 +60,6 @@ CursorImpl::CursorImpl() : m_display(openDisplay())
 CursorImpl::~CursorImpl()
 {
     release();
-
-    closeDisplay(m_display);
 }
 
 
@@ -81,9 +79,9 @@ bool CursorImpl::loadFromPixels(const std::uint8_t* pixels, Vector2u size, Vecto
 bool CursorImpl::loadFromPixelsARGB(const std::uint8_t* pixels, Vector2u size, Vector2u hotspot)
 {
     // Create cursor image, convert from RGBA to ARGB.
-    auto cursorImage  = X11Ptr<XcursorImage>(XcursorImageCreate(static_cast<int>(size.x), static_cast<int>(size.y)));
-    cursorImage->xhot = hotspot.x;
-    cursorImage->yhot = hotspot.y;
+    const auto cursorImage = X11Ptr<XcursorImage>(XcursorImageCreate(static_cast<int>(size.x), static_cast<int>(size.y)));
+    cursorImage->xhot      = hotspot.x;
+    cursorImage->yhot      = hotspot.y;
 
     const std::size_t numPixels = static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y);
     for (std::size_t pixelIndex = 0; pixelIndex < numPixels; ++pixelIndex)
@@ -94,7 +92,7 @@ bool CursorImpl::loadFromPixelsARGB(const std::uint8_t* pixels, Vector2u size, V
     }
 
     // Create the cursor.
-    m_cursor = XcursorImageLoadCursor(m_display, cursorImage.get());
+    m_cursor = XcursorImageLoadCursor(m_display.get(), cursorImage.get());
 
     // We assume everything went fine...
     return true;
@@ -134,13 +132,13 @@ bool CursorImpl::loadFromPixelsMonochrome(const std::uint8_t* pixels, Vector2u s
         }
     }
 
-    const Pixmap maskPixmap = XCreateBitmapFromData(m_display,
-                                                    XDefaultRootWindow(m_display),
+    const Pixmap maskPixmap = XCreateBitmapFromData(m_display.get(),
+                                                    XDefaultRootWindow(m_display.get()),
                                                     reinterpret_cast<char*>(mask.data()),
                                                     size.x,
                                                     size.y);
-    const Pixmap dataPixmap = XCreateBitmapFromData(m_display,
-                                                    XDefaultRootWindow(m_display),
+    const Pixmap dataPixmap = XCreateBitmapFromData(m_display.get(),
+                                                    XDefaultRootWindow(m_display.get()),
                                                     reinterpret_cast<char*>(data.data()),
                                                     size.x,
                                                     size.y);
@@ -156,11 +154,11 @@ bool CursorImpl::loadFromPixelsMonochrome(const std::uint8_t* pixels, Vector2u s
     bg.green = 0x0000;
 
     // Create the monochrome cursor.
-    m_cursor = XCreatePixmapCursor(m_display, dataPixmap, maskPixmap, &fg, &bg, hotspot.x, hotspot.y);
+    m_cursor = XCreatePixmapCursor(m_display.get(), dataPixmap, maskPixmap, &fg, &bg, hotspot.x, hotspot.y);
 
     // Free the resources
-    XFreePixmap(m_display, dataPixmap);
-    XFreePixmap(m_display, maskPixmap);
+    XFreePixmap(m_display.get(), dataPixmap);
+    XFreePixmap(m_display.get(), maskPixmap);
 
     // We assume everything went fine...
     return true;
@@ -172,7 +170,7 @@ bool CursorImpl::loadFromSystem(Cursor::Type type)
 {
     release();
 
-    unsigned int shape;
+    unsigned int shape = 0;
 
     // clang-format off
     switch (type)
@@ -200,7 +198,7 @@ bool CursorImpl::loadFromSystem(Cursor::Type type)
     }
     // clang-format on
 
-    m_cursor = XCreateFontCursor(m_display, shape);
+    m_cursor = XCreateFontCursor(m_display.get(), shape);
     return true;
 }
 
@@ -208,7 +206,7 @@ bool CursorImpl::loadFromSystem(Cursor::Type type)
 ////////////////////////////////////////////////////////////
 bool CursorImpl::isColorCursorSupported()
 {
-    return XcursorSupportsARGB(m_display);
+    return XcursorSupportsARGB(m_display.get());
 }
 
 
@@ -217,7 +215,7 @@ void CursorImpl::release()
 {
     if (m_cursor != None)
     {
-        XFreeCursor(m_display, m_cursor);
+        XFreeCursor(m_display.get(), m_cursor);
         m_cursor = None;
     }
 }

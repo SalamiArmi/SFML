@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Marco Antognini (antognini.marco@gmail.com),
+// Copyright (C) 2007-2024 Marco Antognini (antognini.marco@gmail.com),
 //                         Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -71,7 +71,7 @@ SFOpenGLView* getSFOpenGLViewFromSFMLWindow(const sf::WindowBase& window)
             if ([view isKindOfClass:[NSView class]])
             {
                 NSArray* const subviews = [view subviews];
-                for (NSView* subview in subviews)
+                for (NSView* subview in subviews) // NOLINT(cppcoreguidelines-init-variables)
                 {
                     if ([subview isKindOfClass:[SFOpenGLView class]])
                     {
@@ -92,7 +92,7 @@ SFOpenGLView* getSFOpenGLViewFromSFMLWindow(const sf::WindowBase& window)
     {
         // If system handle is a view then from a subview of kind SFOpenGLView.
         NSArray* const subviews = [nsHandle subviews];
-        for (NSView* subview in subviews)
+        for (NSView* subview in subviews) // NOLINT(cppcoreguidelines-init-variables)
         {
             if ([subview isKindOfClass:[SFOpenGLView class]])
             {

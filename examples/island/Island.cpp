@@ -16,6 +16,7 @@
 #include <vector>
 
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
@@ -36,8 +37,8 @@ const unsigned int blockCount  = 32;
 
 struct WorkItem
 {
-    sf::Vertex*  targetBuffer;
-    unsigned int index;
+    sf::Vertex*  targetBuffer{};
+    unsigned int index{};
 };
 
 std::deque<WorkItem>     workQueue;
@@ -49,8 +50,8 @@ std::recursive_mutex     workQueueMutex;
 
 struct Setting
 {
-    const char* name;
-    float*      value;
+    const char* name{};
+    float*      value{};
 };
 
 // Terrain noise parameters
@@ -99,7 +100,7 @@ int main()
     sf::Text               statusText(font);
     sf::Shader             terrainShader;
     const sf::RenderStates terrainStates(&terrainShader);
-    sf::VertexBuffer       terrain(sf::PrimitiveType::Triangles, sf::VertexBuffer::Static);
+    sf::VertexBuffer       terrain(sf::PrimitiveType::Triangles, sf::VertexBuffer::Usage::Static);
 
     // Set up our text drawables
     statusText.setCharacterSize(28);
@@ -182,7 +183,7 @@ int main()
         {
             // Window closed or escape key pressed: exit
             if ((event.type == sf::Event::Closed) ||
-                ((event.type == sf::Event::KeyPressed) && (event.key.code == sf::Keyboard::Escape)))
+                ((event.type == sf::Event::KeyPressed) && (event.key.code == sf::Keyboard::Key::Escape)))
             {
                 window.close();
                 break;
@@ -193,19 +194,19 @@ int main()
             {
                 switch (event.key.code)
                 {
-                    case sf::Keyboard::Enter:
+                    case sf::Keyboard::Key::Enter:
                         generateTerrain(terrainStagingBuffer.data());
                         break;
-                    case sf::Keyboard::Down:
+                    case sf::Keyboard::Key::Down:
                         currentSetting = (currentSetting + 1) % settings.size();
                         break;
-                    case sf::Keyboard::Up:
+                    case sf::Keyboard::Key::Up:
                         currentSetting = (currentSetting + settings.size() - 1) % settings.size();
                         break;
-                    case sf::Keyboard::Left:
+                    case sf::Keyboard::Key::Left:
                         *(settings[currentSetting].value) -= 0.1f;
                         break;
-                    case sf::Keyboard::Right:
+                    case sf::Keyboard::Key::Right:
                         *(settings[currentSetting].value) += 0.1f;
                         break;
                     default:
@@ -345,19 +346,23 @@ sf::Color colorFromFloats(float r, float g, float b)
 
 sf::Color getLowlandsTerrainColor(float moisture)
 {
-    sf::Color color = moisture < 0.27f   ? colorFromFloats(240, 240, 180)
-                      : moisture < 0.3f  ? colorFromFloats(240 - (240 * (moisture - 0.27f) / 0.03f),
-                                                          240 - (40 * (moisture - 0.27f) / 0.03f),
-                                                          180 - (180 * (moisture - 0.27f) / 0.03f))
-                      : moisture < 0.4f  ? colorFromFloats(0, 200, 0)
-                      : moisture < 0.48f ? colorFromFloats(0, 200 - (40 * (moisture - 0.4f) / 0.08f), 0)
-                      : moisture < 0.6f  ? colorFromFloats(0, 160, 0)
-                      : moisture < 0.7f  ? colorFromFloats((34 * (moisture - 0.6f) / 0.1f),
-                                                          160 - (60 * (moisture - 0.6f) / 0.1f),
-                                                          (34 * (moisture - 0.6f) / 0.1f))
-                                         : colorFromFloats(34, 100, 34);
-
-    return color;
+    if (moisture < 0.27f)
+        return colorFromFloats(240, 240, 180);
+    if (moisture < 0.3f)
+        return colorFromFloats(240 - (240 * (moisture - 0.27f) / 0.03f),
+                               240 - (40 * (moisture - 0.27f) / 0.03f),
+                               180 - (180 * (moisture - 0.27f) / 0.03f));
+    if (moisture < 0.4f)
+        return colorFromFloats(0, 200, 0);
+    if (moisture < 0.48f)
+        return colorFromFloats(0, 200 - (40 * (moisture - 0.4f) / 0.08f), 0);
+    if (moisture < 0.6f)
+        return colorFromFloats(0, 160, 0);
+    if (moisture < 0.7f)
+        return colorFromFloats((34 * (moisture - 0.6f) / 0.1f),
+                               160 - (60 * (moisture - 0.6f) / 0.1f),
+                               (34 * (moisture - 0.6f) / 0.1f));
+    return colorFromFloats(34, 100, 34);
 }
 
 
@@ -413,21 +418,23 @@ sf::Color getSnowcapTerrainColor(float elevation, float moisture)
 ////////////////////////////////////////////////////////////
 sf::Color getTerrainColor(float elevation, float moisture)
 {
-    sf::Color color = elevation < 0.11f ? sf::Color(0, 0, static_cast<std::uint8_t>(elevation / 0.11f * 74.f + 181.0f))
-                      : elevation < 0.14f
-                          ? sf::Color(static_cast<std::uint8_t>(std::pow((elevation - 0.11f) / 0.03f, 0.3f) * 48.f),
-                                      static_cast<std::uint8_t>(std::pow((elevation - 0.11f) / 0.03f, 0.3f) * 48.f),
-                                      255)
-                      : elevation < 0.16f
-                          ? sf::Color(static_cast<std::uint8_t>((elevation - 0.14f) * 128.f / 0.02f + 48.f),
-                                      static_cast<std::uint8_t>((elevation - 0.14f) * 128.f / 0.02f + 48.f),
-                                      static_cast<std::uint8_t>(127.0f + (0.16f - elevation) * 128.f / 0.02f))
-                      : elevation < 0.17f         ? sf::Color(240, 230, 140)
-                      : elevation < 0.4f          ? getLowlandsTerrainColor(moisture)
-                      : elevation < snowcapHeight ? getHighlandsTerrainColor(elevation, moisture)
-                                                  : getSnowcapTerrainColor(elevation, moisture);
-
-    return color;
+    if (elevation < 0.11f)
+        return {0, 0, static_cast<std::uint8_t>(elevation / 0.11f * 74.f + 181.0f)};
+    if (elevation < 0.14f)
+        return {static_cast<std::uint8_t>(std::pow((elevation - 0.11f) / 0.03f, 0.3f) * 48.f),
+                static_cast<std::uint8_t>(std::pow((elevation - 0.11f) / 0.03f, 0.3f) * 48.f),
+                255};
+    if (elevation < 0.16f)
+        return {static_cast<std::uint8_t>((elevation - 0.14f) * 128.f / 0.02f + 48.f),
+                static_cast<std::uint8_t>((elevation - 0.14f) * 128.f / 0.02f + 48.f),
+                static_cast<std::uint8_t>(127.0f + (0.16f - elevation) * 128.f / 0.02f)};
+    if (elevation < 0.17f)
+        return {240, 230, 140};
+    if (elevation < 0.4f)
+        return getLowlandsTerrainColor(moisture);
+    if (elevation < snowcapHeight)
+        return getHighlandsTerrainColor(elevation, moisture);
+    return getSnowcapTerrainColor(elevation, moisture);
 }
 
 

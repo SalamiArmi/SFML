@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2023 Andrew Mickelson
+// Copyright (C) 2024 Andrew Mickelson
 //               2013 Jonathan De Wachter (dewachter.jonathan@gmail.com)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -43,16 +43,16 @@ namespace sf::priv
 {
 struct Drm
 {
-    int fileDescriptor;
+    int fileDescriptor{};
 
-    drmModeModeInfoPtr mode;
-    std::uint32_t      crtcId;
-    std::uint32_t      connectorId;
+    drmModeModeInfoPtr mode{};
+    std::uint32_t      crtcId{};
+    std::uint32_t      connectorId{};
 
-    drmModeCrtcPtr originalCrtc;
+    drmModeCrtcPtr originalCrtc{};
 
-    drmModeConnectorPtr savedConnector;
-    drmModeEncoderPtr   savedEncoder;
+    drmModeConnectorPtr savedConnector{};
+    drmModeEncoderPtr   savedEncoder{};
 };
 
 class WindowImplDRM;

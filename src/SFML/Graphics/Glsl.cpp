@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -26,7 +26,9 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Glsl.hpp>
+#include <SFML/Graphics/Transform.hpp>
 
 #include <algorithm>
 
@@ -65,26 +67,6 @@ void copyMatrix(const Transform& source, Matrix<4, 4>& dest)
 void copyMatrix(const float* source, std::size_t elements, float* dest)
 {
     std::copy(source, source + elements, dest);
-}
-
-
-////////////////////////////////////////////////////////////
-void copyVector(const Color& source, Vector4<float>& dest)
-{
-    dest.x = source.r / 255.f;
-    dest.y = source.g / 255.f;
-    dest.z = source.b / 255.f;
-    dest.w = source.a / 255.f;
-}
-
-
-////////////////////////////////////////////////////////////
-void copyVector(const Color& source, Vector4<int>& dest)
-{
-    dest.x = static_cast<int>(source.r);
-    dest.y = static_cast<int>(source.g);
-    dest.z = static_cast<int>(source.b);
-    dest.w = static_cast<int>(source.a);
 }
 
 } // namespace sf::priv

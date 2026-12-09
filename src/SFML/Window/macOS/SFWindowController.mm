@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Marco Antognini (antognini.marco@gmail.com),
+// Copyright (C) 2007-2024 Marco Antognini (antognini.marco@gmail.com),
 //                         Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -27,8 +27,8 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <SFML/Window/VideoMode.hpp>
+#include <SFML/Window/WindowEnums.hpp>
 #include <SFML/Window/WindowHandle.hpp>
-#include <SFML/Window/WindowStyle.hpp>
 #import <SFML/Window/macOS/NSImage+raw.h>
 #import <SFML/Window/macOS/SFApplication.h>
 #import <SFML/Window/macOS/SFOpenGLView.h>
@@ -135,7 +135,7 @@
 
 
 ////////////////////////////////////////////////////////
-- (id)initWithMode:(const sf::VideoMode&)mode andStyle:(unsigned long)style
+- (id)initWithMode:(const sf::VideoMode&)mode andStyle:(std::uint32_t)style andState:(sf::State)state
 {
     // If we are not on the main thread we stop here and advice the user.
     if ([NSThread currentThread] != [NSThread mainThread])
@@ -154,7 +154,7 @@
         m_window        = nil;
         m_oglView       = nil;
         m_requester     = nil;
-        m_fullscreen    = ((style & sf::Style::Fullscreen) != 0) ? YES : NO;
+        m_fullscreen    = (state == sf::State::Fullscreen) ? YES : NO;
         m_restoreResize = NO;
         m_highDpi       = NO;
 
@@ -236,9 +236,9 @@
 
 
 ////////////////////////////////////////////////////////
-- (void)setupWindowWithMode:(const sf::VideoMode&)mode andStyle:(unsigned long)style
+- (void)setupWindowWithMode:(const sf::VideoMode&)mode andStyle:(std::uint32_t)style
 {
-    // We know that style & sf::Style::Fullscreen is false.
+    // We know that sf::State is not Fullscreen
 
     // Create our window size.
     NSRect rect = NSMakeRect(0, 0, mode.size.x, mode.size.y);
@@ -375,7 +375,7 @@
 ////////////////////////////////////////////////////////
 - (void)setCursor:(NSCursor*)cursor
 {
-    return [m_oglView setCursor:cursor];
+    [m_oglView setCursor:cursor];
 }
 
 
@@ -404,9 +404,9 @@
 
 
 ////////////////////////////////////////////////////////
-- (void)setWindowPositionToX:(int)x Y:(int)y
+- (void)setWindowPositionTo:(sf::Vector2i)position
 {
-    NSPoint point = NSMakePoint(x, y);
+    NSPoint point = NSMakePoint(position.x, position.y);
 
     // Flip for SFML window coordinate system and take titlebar into account
     point.y = static_cast<double>([self screenHeight]) - point.y + static_cast<double>([self titlebarHeight]);
@@ -427,7 +427,7 @@
 
 
 ////////////////////////////////////////////////////////
-- (void)resizeTo:(unsigned int)width by:(unsigned int)height
+- (void)resizeTo:(sf::Vector2u)size
 {
     if (m_fullscreen)
     {
@@ -436,12 +436,11 @@
         sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
         sf::priv::scaleInXY(desktop.size, nil);
 
-        width  = std::min(width, desktop.size.x);
-        height = std::min(height, desktop.size.y);
+        size.x = std::min(size.x, desktop.size.x);
+        size.y = std::min(size.y, desktop.size.y);
 
-        CGFloat x       = (desktop.size.x - width) / 2.0;
-        CGFloat y       = (desktop.size.y - height) / 2.0;
-        NSRect  oglRect = NSMakeRect(x, y, width, height);
+        const auto origin  = sf::Vector2<CGFloat>(desktop.size - size) / CGFloat{2};
+        NSRect     oglRect = NSMakeRect(origin.x, origin.y, size.x, size.y);
 
         [m_oglView setFrame:oglRect];
         [m_oglView setNeedsDisplay:YES];
@@ -455,19 +454,19 @@
         [m_window setStyleMask:styleMask ^ NSResizableWindowMask];
 
         // Add titlebar height.
-        height += static_cast<unsigned int>([self titlebarHeight]);
+        size.y += static_cast<unsigned int>([self titlebarHeight]);
 
         // Corner case: don't set the window height bigger than the screen height
         // or the view will be resized _later_ without generating a resize event.
         NSRect  screenFrame      = [[NSScreen mainScreen] visibleFrame];
         CGFloat maxVisibleHeight = screenFrame.size.height;
-        if (height > maxVisibleHeight)
-            height = static_cast<unsigned int>(maxVisibleHeight);
+        if (size.y > maxVisibleHeight)
+            size.y = static_cast<unsigned int>(maxVisibleHeight);
 
         if (m_requester != nil)
-            m_requester->windowResized({width, height - static_cast<unsigned int>([self titlebarHeight])});
+            m_requester->windowResized({size.x, size.y - static_cast<unsigned int>([self titlebarHeight])});
 
-        NSRect frame = NSMakeRect([m_window frame].origin.x, [m_window frame].origin.y, width, height);
+        NSRect frame = NSMakeRect([m_window frame].origin.x, [m_window frame].origin.y, size.x, size.y);
 
         [m_window setFrame:frame display:YES];
 
@@ -555,10 +554,10 @@
 
 
 ////////////////////////////////////////////////////////
-- (void)setIconTo:(unsigned int)width by:(unsigned int)height with:(const std::uint8_t*)pixels
+- (void)setIconTo:(sf::Vector2u)size with:(const std::uint8_t*)pixels
 {
     // Load image and set app icon.
-    NSImage* icon = [NSImage imageWithRawData:pixels andSize:NSMakeSize(width, height)];
+    NSImage* icon = [NSImage imageWithRawData:pixels andSize:NSMakeSize(size.x, size.y)];
 
     [[SFApplication sharedApplication] setApplicationIconImage:icon];
 

@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -31,8 +31,9 @@
 
 #include <SFML/Audio/SoundSource.hpp>
 
-#include <cstdlib>
+#include <memory>
 
+#include <cstdlib>
 
 namespace sf
 {
@@ -220,18 +221,18 @@ private:
     void detachBuffer();
 
     ////////////////////////////////////////////////////////////
-    /// \brief Re-attach sound to its internal buffer
+    /// \brief Get the sound object
     ///
-    /// This allows the sound buffer to attach back the sounds
-    /// that use it after the sound buffer has been updated.
+    /// \return The sound object
     ///
     ////////////////////////////////////////////////////////////
-    void reattachBuffer();
+    void* getSound() const override;
 
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    const SoundBuffer* m_buffer{}; //!< Sound buffer bound to the source
+    struct Impl;
+    const std::unique_ptr<Impl> m_impl; //!< Implementation details
 };
 
 } // namespace sf

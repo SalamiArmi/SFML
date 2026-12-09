@@ -5,13 +5,13 @@
 
 #pragma once
 
-#include <WindowUtil.hpp>
+#include <SystemUtil.hpp>
 #include <iosfwd>
-#include <limits>
 
 namespace sf
 {
 struct BlendMode;
+struct StencilMode;
 class Color;
 class Transform;
 
@@ -19,6 +19,7 @@ template <typename>
 class Rect;
 
 std::ostream& operator<<(std::ostream& os, const BlendMode& blendMode);
+std::ostream& operator<<(std::ostream& os, const StencilMode& stencilMode);
 std::ostream& operator<<(std::ostream& os, const Color& color);
 std::ostream& operator<<(std::ostream& os, const Transform& transform);
 

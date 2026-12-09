@@ -17,8 +17,6 @@
 class Effect : public sf::Drawable
 {
 public:
-    ~Effect() override = default;
-
     static void setFont(const sf::Font& font)
     {
         s_font = &font;
@@ -40,7 +38,7 @@ public:
             onUpdate(time, x, y);
     }
 
-    void draw(sf::RenderTarget& target, const sf::RenderStates& states) const override
+    void draw(sf::RenderTarget& target, sf::RenderStates states) const override
     {
         if (m_isLoaded)
         {
@@ -68,13 +66,13 @@ protected:
 
 private:
     // Virtual functions to be implemented in derived effects
-    virtual bool onLoad()                                                               = 0;
-    virtual void onUpdate(float time, float x, float y)                                 = 0;
-    virtual void onDraw(sf::RenderTarget& target, const sf::RenderStates& states) const = 0;
+    virtual bool onLoad()                                                        = 0;
+    virtual void onUpdate(float time, float x, float y)                          = 0;
+    virtual void onDraw(sf::RenderTarget& target, sf::RenderStates states) const = 0;
 
     std::string m_name;
     bool        m_isLoaded{};
 
     // NOLINTNEXTLINE(readability-identifier-naming)
-    static const sf::Font* s_font;
+    static inline const sf::Font* s_font{};
 };

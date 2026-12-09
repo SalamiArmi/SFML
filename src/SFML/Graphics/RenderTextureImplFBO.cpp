@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -26,16 +26,16 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <SFML/Graphics/GLCheck.hpp>
+#include <SFML/Graphics/GLExtensions.hpp>
 #include <SFML/Graphics/RenderTextureImplFBO.hpp>
-#include <SFML/Graphics/Texture.hpp>
 
 #include <SFML/Window/Context.hpp>
 #include <SFML/Window/ContextSettings.hpp>
 
 #include <SFML/System/Err.hpp>
 
-#include <mutex>
 #include <ostream>
+#include <utility>
 
 
 namespace sf::priv
@@ -153,9 +153,6 @@ bool RenderTextureImplFBO::create(const Vector2u& size, unsigned int textureId, 
         if (settings.antialiasingLevel && !(GLEXT_framebuffer_multisample && GLEXT_framebuffer_blit))
             return false;
 
-        if (settings.stencilBits && !GLEXT_packed_depth_stencil)
-            return false;
-
         m_sRgb = settings.sRgbCapable && GL_EXT_texture_sRGB;
 
 #ifndef SFML_OPENGL_ES
@@ -176,14 +173,17 @@ bool RenderTextureImplFBO::create(const Vector2u& size, unsigned int textureId, 
 
 #endif
 
-
         if (!settings.antialiasingLevel)
         {
             // Create the depth/stencil buffer if requested
-            if (settings.stencilBits)
+            if (settings.stencilBits && settings.depthBits)
             {
-
-#ifndef SFML_OPENGL_ES
+                if (!GLEXT_packed_depth_stencil)
+                {
+                    err() << "Impossible to create render texture (combined depth/stencil buffer not supported)"
+                          << std::endl;
+                    return false;
+                }
 
                 GLuint depthStencil = 0;
                 glCheck(GLEXT_glGenRenderbuffers(1, &depthStencil));
@@ -200,17 +200,8 @@ bool RenderTextureImplFBO::create(const Vector2u& size, unsigned int textureId, 
                                                     static_cast<GLsizei>(size.x),
                                                     static_cast<GLsizei>(size.y)));
 
+                m_depth   = true;
                 m_stencil = true;
-
-#else
-
-                m_stencil = false;
-
-                err() << "Impossible to create render texture (failed to create the attached depth/stencil buffer)"
-                      << std::endl;
-                return false;
-
-#endif // SFML_OPENGL_ES
             }
             else if (settings.depthBits)
             {
@@ -228,6 +219,29 @@ bool RenderTextureImplFBO::create(const Vector2u& size, unsigned int textureId, 
                                                     GLEXT_GL_DEPTH_COMPONENT,
                                                     static_cast<GLsizei>(size.x),
                                                     static_cast<GLsizei>(size.y)));
+
+                m_depth   = true;
+                m_stencil = false;
+            }
+            else if (settings.stencilBits)
+            {
+                GLuint depthStencil = 0;
+                glCheck(GLEXT_glGenRenderbuffers(1, &depthStencil));
+                m_depthStencilBuffer = depthStencil;
+                if (!m_depthStencilBuffer)
+                {
+                    err() << "Impossible to create render texture (failed to create the attached stencil buffer)"
+                          << std::endl;
+                    return false;
+                }
+                glCheck(GLEXT_glBindRenderbuffer(GLEXT_GL_RENDERBUFFER, m_depthStencilBuffer));
+                glCheck(GLEXT_glRenderbufferStorage(GLEXT_GL_RENDERBUFFER,
+                                                    GLEXT_GL_STENCIL_INDEX8,
+                                                    static_cast<GLsizei>(size.x),
+                                                    static_cast<GLsizei>(size.y)));
+
+                m_depth   = false;
+                m_stencil = true;
             }
         }
         else
@@ -253,7 +267,7 @@ bool RenderTextureImplFBO::create(const Vector2u& size, unsigned int textureId, 
                                                            static_cast<GLsizei>(size.y)));
 
             // Create the multisample depth/stencil buffer if requested
-            if (settings.stencilBits)
+            if (settings.stencilBits && settings.depthBits)
             {
                 GLuint depthStencil = 0;
                 glCheck(GLEXT_glGenRenderbuffers(1, &depthStencil));
@@ -272,6 +286,7 @@ bool RenderTextureImplFBO::create(const Vector2u& size, unsigned int textureId, 
                                                                static_cast<GLsizei>(size.x),
                                                                static_cast<GLsizei>(size.y)));
 
+                m_depth   = true;
                 m_stencil = true;
             }
             else if (settings.depthBits)
@@ -292,6 +307,31 @@ bool RenderTextureImplFBO::create(const Vector2u& size, unsigned int textureId, 
                                                                GLEXT_GL_DEPTH_COMPONENT,
                                                                static_cast<GLsizei>(size.x),
                                                                static_cast<GLsizei>(size.y)));
+
+                m_depth   = true;
+                m_stencil = false;
+            }
+            else if (settings.stencilBits)
+            {
+                GLuint depthStencil = 0;
+                glCheck(GLEXT_glGenRenderbuffers(1, &depthStencil));
+                m_depthStencilBuffer = depthStencil;
+                if (!m_depthStencilBuffer)
+                {
+                    err() << "Impossible to create render texture (failed to create the attached multisample "
+                             "stencil buffer)"
+                          << std::endl;
+                    return false;
+                }
+                glCheck(GLEXT_glBindRenderbuffer(GLEXT_GL_RENDERBUFFER, m_depthStencilBuffer));
+                glCheck(GLEXT_glRenderbufferStorageMultisample(GLEXT_GL_RENDERBUFFER,
+                                                               static_cast<GLsizei>(settings.antialiasingLevel),
+                                                               GLEXT_GL_STENCIL_INDEX8,
+                                                               static_cast<GLsizei>(size.x),
+                                                               static_cast<GLsizei>(size.y)));
+
+                m_depth   = false;
+                m_stencil = true;
             }
 
             m_multisample = true;
@@ -369,12 +409,13 @@ bool RenderTextureImplFBO::createFrameBuffer()
     // Link the depth/stencil renderbuffer to the frame buffer
     if (!m_multisample && m_depthStencilBuffer)
     {
-        glCheck(GLEXT_glFramebufferRenderbuffer(GLEXT_GL_FRAMEBUFFER,
-                                                GLEXT_GL_DEPTH_ATTACHMENT,
-                                                GLEXT_GL_RENDERBUFFER,
-                                                m_depthStencilBuffer));
-
-#ifndef SFML_OPENGL_ES
+        if (m_depth)
+        {
+            glCheck(GLEXT_glFramebufferRenderbuffer(GLEXT_GL_FRAMEBUFFER,
+                                                    GLEXT_GL_DEPTH_ATTACHMENT,
+                                                    GLEXT_GL_RENDERBUFFER,
+                                                    m_depthStencilBuffer));
+        }
 
         if (m_stencil)
         {
@@ -383,15 +424,13 @@ bool RenderTextureImplFBO::createFrameBuffer()
                                                     GLEXT_GL_RENDERBUFFER,
                                                     m_depthStencilBuffer));
         }
-
-#endif
     }
 
     // Link the texture to the frame buffer
     glCheck(GLEXT_glFramebufferTexture2D(GLEXT_GL_FRAMEBUFFER, GLEXT_GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_textureId, 0));
 
     // A final check, just to be sure...
-    GLenum status;
+    GLenum status = 0;
     glCheck(status = GLEXT_glCheckFramebufferStatus(GLEXT_GL_FRAMEBUFFER));
     if (status != GLEXT_GL_FRAMEBUFFER_COMPLETE)
     {
@@ -429,10 +468,13 @@ bool RenderTextureImplFBO::createFrameBuffer()
         // Link the depth/stencil renderbuffer to the frame buffer
         if (m_depthStencilBuffer)
         {
-            glCheck(GLEXT_glFramebufferRenderbuffer(GLEXT_GL_FRAMEBUFFER,
-                                                    GLEXT_GL_DEPTH_ATTACHMENT,
-                                                    GLEXT_GL_RENDERBUFFER,
-                                                    m_depthStencilBuffer));
+            if (m_depth)
+            {
+                glCheck(GLEXT_glFramebufferRenderbuffer(GLEXT_GL_FRAMEBUFFER,
+                                                        GLEXT_GL_DEPTH_ATTACHMENT,
+                                                        GLEXT_GL_RENDERBUFFER,
+                                                        m_depthStencilBuffer));
+            }
 
             if (m_stencil)
             {

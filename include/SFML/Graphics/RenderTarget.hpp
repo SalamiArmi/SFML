@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -31,22 +31,29 @@
 
 #include <SFML/Graphics/BlendMode.hpp>
 #include <SFML/Graphics/Color.hpp>
+#include <SFML/Graphics/CoordinateType.hpp>
 #include <SFML/Graphics/PrimitiveType.hpp>
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/Graphics/RenderStates.hpp>
+#include <SFML/Graphics/StencilMode.hpp>
 #include <SFML/Graphics/Vertex.hpp>
 #include <SFML/Graphics/View.hpp>
+
+#include <SFML/System/Vector2.hpp>
 
 #include <array>
 
 #include <cstddef>
+#include <cstdint>
 
 
 namespace sf
 {
 class Drawable;
-class VertexBuffer;
+class Shader;
+class Texture;
 class Transform;
+class VertexBuffer;
 
 ////////////////////////////////////////////////////////////
 /// \brief Base class for all render targets (window, texture, ...)
@@ -95,6 +102,29 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     void clear(const Color& color = Color::Black);
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Clear the stencil buffer to a specific value
+    ///
+    /// The specified value is truncated to the bit width of
+    /// the current stencil buffer.
+    ///
+    /// \param value Stencil value to clear to
+    ///
+    ////////////////////////////////////////////////////////////
+    void clearStencil(StencilValue stencilValue);
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Clear the entire target with a single color and stencil value
+    ///
+    /// The specified stencil value is truncated to the bit
+    /// width of the current stencil buffer.
+    ///
+    /// \param color Fill color to use to clear the render target
+    /// \param value Stencil value to clear to
+    ///
+    ////////////////////////////////////////////////////////////
+    void clear(const Color& color, StencilValue stencilValue);
 
     ////////////////////////////////////////////////////////////
     /// \brief Change the current active view
@@ -452,6 +482,14 @@ private:
     void applyBlendMode(const BlendMode& mode);
 
     ////////////////////////////////////////////////////////////
+    /// \brief Apply a new stencil mode
+    ///
+    /// \param mode Stencil mode to apply
+    ///
+    ////////////////////////////////////////////////////////////
+    void applyStencilMode(const StencilMode& mode);
+
+    ////////////////////////////////////////////////////////////
     /// \brief Apply a new transform
     ///
     /// \param transform Transform to apply
@@ -462,10 +500,11 @@ private:
     ////////////////////////////////////////////////////////////
     /// \brief Apply a new texture
     ///
-    /// \param texture Texture to apply
+    /// \param texture        Texture to apply
+    /// \param coordinateType The texture coordinate type to use
     ///
     ////////////////////////////////////////////////////////////
-    void applyTexture(const Texture* texture);
+    void applyTexture(const Texture* texture, CoordinateType coordinateType = CoordinateType::Pixels);
 
     ////////////////////////////////////////////////////////////
     /// \brief Apply a new shader
@@ -508,15 +547,18 @@ private:
     ////////////////////////////////////////////////////////////
     struct StatesCache
     {
-        bool                  enable;                //!< Is the cache enabled?
-        bool                  glStatesSet{};         //!< Are our internal GL states set yet?
-        bool                  viewChanged;           //!< Has the current view changed since last draw?
-        bool                  scissorEnabled;        //!< Is scissor testing enabled?
-        BlendMode             lastBlendMode;         //!< Cached blending mode
-        std::uint64_t         lastTextureId;         //!< Cached texture
-        bool                  texCoordsArrayEnabled; //!< Is GL_TEXTURE_COORD_ARRAY client state enabled?
-        bool                  useVertexCache;        //!< Did we previously use the vertex cache?
-        std::array<Vertex, 4> vertexCache;           //!< Pre-transformed vertices cache
+        bool                  enable{};                //!< Is the cache enabled?
+        bool                  glStatesSet{};           //!< Are our internal GL states set yet?
+        bool                  viewChanged{};           //!< Has the current view changed since last draw?
+        bool                  scissorEnabled{};        //!< Is scissor testing enabled?
+        bool                  stencilEnabled{};        //!< Is stencil testing enabled?
+        BlendMode             lastBlendMode;           //!< Cached blending mode
+        StencilMode           lastStencilMode;         //!< Cached stencil
+        std::uint64_t         lastTextureId{};         //!< Cached texture
+        CoordinateType        lastCoordinateType{};    //!< Texture coordinate type
+        bool                  texCoordsArrayEnabled{}; //!< Is GL_TEXTURE_COORD_ARRAY client state enabled?
+        bool                  useVertexCache{};        //!< Did we previously use the vertex cache?
+        std::array<Vertex, 4> vertexCache{};           //!< Pre-transformed vertices cache
     };
 
     ////////////////////////////////////////////////////////////

@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -27,9 +27,6 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include <SFML/Graphics/Color.hpp>
-#include <SFML/Graphics/Transform.hpp>
-
 #include <SFML/System/Vector2.hpp>
 #include <SFML/System/Vector3.hpp>
 
@@ -46,8 +43,6 @@ struct Matrix;
 
 template <typename T>
 struct Vector4;
-
-#include <SFML/Graphics/Glsl.inl>
 
 } // namespace priv
 
@@ -194,6 +189,8 @@ using Mat4  = priv::Matrix<4, 4>;
 
 } // namespace Glsl
 } // namespace sf
+
+#include <SFML/Graphics/Glsl.inl>
 
 
 ////////////////////////////////////////////////////////////

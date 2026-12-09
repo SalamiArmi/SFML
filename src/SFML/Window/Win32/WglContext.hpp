@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -27,13 +27,22 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include <SFML/Window/Context.hpp>
 #include <SFML/Window/GlContext.hpp>
+
+#include <SFML/System/Vector2.hpp>
 
 #include <glad/wgl.h>
 
 
-namespace sf::priv
+namespace sf
 {
+struct ContextSettings;
+
+namespace priv
+{
+class WindowImpl;
+
 ////////////////////////////////////////////////////////////
 /// \brief Windows (WGL) implementation of OpenGL contexts
 ///
@@ -184,4 +193,5 @@ private:
     bool        m_isGeneric{};     //!< Is this context provided by the generic GDI implementation?
 };
 
-} // namespace sf::priv
+} // namespace priv
+} // namespace sf

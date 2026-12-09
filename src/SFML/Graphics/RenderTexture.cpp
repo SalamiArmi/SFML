@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -33,6 +33,8 @@
 
 #include <memory>
 #include <ostream>
+
+#include <cassert>
 
 
 namespace sf
@@ -85,7 +87,8 @@ bool RenderTexture::create(const Vector2u& size, const ContextSettings& settings
     }
 
     // Initialize the render texture
-    if (!m_impl->create(size, m_texture.m_texture, settings))
+    // We pass the actual size of our texture since OpenGL ES requires that all attachments have identical sizes
+    if (!m_impl->create(m_texture.m_actualSize, m_texture.m_texture, settings))
         return false;
 
     // We can now initialize the render target part

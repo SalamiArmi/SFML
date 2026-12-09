@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Marco Antognini (antognini.marco@gmail.com),
+// Copyright (C) 2007-2024 Marco Antognini (antognini.marco@gmail.com),
 //                         Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
@@ -48,7 +48,7 @@
 ///
 /// \param event a key event
 ///
-/// \return sf::Keyboard::Unknown as Code if the key is unknown
+/// \return sf::Keyboard::Key::Unknown as Code if the key is unknown
 ///
 ////////////////////////////////////////////////////////////
 + (sf::Event::KeyEvent)convertNSKeyEventToSFMLEvent:(NSEvent*)event;

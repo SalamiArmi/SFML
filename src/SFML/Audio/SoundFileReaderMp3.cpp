@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -52,10 +52,13 @@
 
 #include <SFML/Audio/SoundFileReaderMp3.hpp>
 
+#include <SFML/System/Err.hpp>
 #include <SFML/System/InputStream.hpp>
 
 #include <algorithm>
+#include <ostream>
 
+#include <cassert>
 #include <cstdint>
 #include <cstring>
 
@@ -134,6 +137,24 @@ std::optional<SoundFileReader::Info> SoundFileReaderMp3::open(InputStream& strea
     info.channelCount = static_cast<unsigned int>(m_decoder.info.channels);
     info.sampleRate   = static_cast<unsigned int>(m_decoder.info.hz);
     info.sampleCount  = m_decoder.samples;
+
+    // MP3 only supports mono/stereo channels
+    switch (info.channelCount)
+    {
+        case 0:
+            sf::err() << "No channels in MP3 file" << std::endl;
+            break;
+        case 1:
+            info.channelMap = {sf::SoundChannel::Mono};
+            break;
+        case 2:
+            info.channelMap = {sf::SoundChannel::SideLeft, sf::SoundChannel::SideRight};
+            break;
+        default:
+            sf::err() << "MP3 files with more than 2 channels not supported" << std::endl;
+            assert(false);
+            break;
+    }
 
     m_numSamples = info.sampleCount;
     return info;

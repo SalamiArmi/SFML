@@ -3,17 +3,23 @@
 ////////////////////////////////////////////////////////////
 #include "Effect.hpp"
 
-#include <array>
-#include <random>
+#include <SFML/Graphics.hpp>
 
+#include <array>
+#include <optional>
+#include <random>
+#include <string>
+#include <vector>
+
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
 
 namespace
 {
 std::random_device rd;
 std::mt19937       rng(rd());
 } // namespace
-
-const sf::Font* Effect::s_font = nullptr;
 
 ////////////////////////////////////////////////////////////
 // "Pixelate" fragment shader
@@ -33,7 +39,7 @@ public:
         m_sprite.emplace(m_texture);
 
         // Load the shader
-        if (!m_shader.loadFromFile("resources/pixelate.frag", sf::Shader::Fragment))
+        if (!m_shader.loadFromFile("resources/pixelate.frag", sf::Shader::Type::Fragment))
             return false;
         m_shader.setUniform("texture", sf::Shader::CurrentTexture);
 
@@ -45,11 +51,10 @@ public:
         m_shader.setUniform("pixel_threshold", (x + y) / 30);
     }
 
-    void onDraw(sf::RenderTarget& target, const sf::RenderStates& states) const override
+    void onDraw(sf::RenderTarget& target, sf::RenderStates states) const override
     {
-        sf::RenderStates statesCopy(states);
-        statesCopy.shader = &m_shader;
-        target.draw(*m_sprite, statesCopy);
+        states.shader = &m_shader;
+        target.draw(*m_sprite, states);
     }
 
 private:
@@ -105,11 +110,10 @@ public:
         m_shader.setUniform("blur_radius", (x + y) * 0.008f);
     }
 
-    void onDraw(sf::RenderTarget& target, const sf::RenderStates& states) const override
+    void onDraw(sf::RenderTarget& target, sf::RenderStates states) const override
     {
-        sf::RenderStates statesCopy(states);
-        statesCopy.shader = &m_shader;
-        target.draw(m_text, statesCopy);
+        states.shader = &m_shader;
+        target.draw(m_text, states);
     }
 
 private:
@@ -143,7 +147,7 @@ public:
             const auto r = static_cast<std::uint8_t>(colorDistribution(rng));
             const auto g = static_cast<std::uint8_t>(colorDistribution(rng));
             const auto b = static_cast<std::uint8_t>(colorDistribution(rng));
-            m_points.append(sf::Vertex(sf::Vector2f(x, y), sf::Color(r, g, b)));
+            m_points.append({{x, y}, {r, g, b}});
         }
 
         // Load the shader
@@ -159,11 +163,10 @@ public:
         m_shader.setUniform("blink_alpha", 0.5f + std::cos(time * 3) * 0.25f);
     }
 
-    void onDraw(sf::RenderTarget& target, const sf::RenderStates& states) const override
+    void onDraw(sf::RenderTarget& target, sf::RenderStates states) const override
     {
-        sf::RenderStates statesCopy(states);
-        statesCopy.shader = &m_shader;
-        target.draw(m_points, statesCopy);
+        states.shader = &m_shader;
+        target.draw(m_points, states);
     }
 
 private:
@@ -209,7 +212,7 @@ public:
         }
 
         // Load the shader
-        if (!m_shader.loadFromFile("resources/edge.frag", sf::Shader::Fragment))
+        if (!m_shader.loadFromFile("resources/edge.frag", sf::Shader::Type::Fragment))
             return false;
         m_shader.setUniform("texture", sf::Shader::CurrentTexture);
 
@@ -239,11 +242,10 @@ public:
         m_surface.display();
     }
 
-    void onDraw(sf::RenderTarget& target, const sf::RenderStates& states) const override
+    void onDraw(sf::RenderTarget& target, sf::RenderStates states) const override
     {
-        sf::RenderStates statesCopy(states);
-        statesCopy.shader = &m_shader;
-        target.draw(sf::Sprite(m_surface.getTexture()), statesCopy);
+        states.shader = &m_shader;
+        target.draw(sf::Sprite(m_surface.getTexture()), states);
     }
 
 private:
@@ -312,17 +314,15 @@ public:
         m_shader.setUniform("size", sf::Vector2f(size, size));
     }
 
-    void onDraw(sf::RenderTarget& target, const sf::RenderStates& states) const override
+    void onDraw(sf::RenderTarget& target, sf::RenderStates states) const override
     {
-        sf::RenderStates statesCopy(states);
-
         // Prepare the render state
-        statesCopy.shader    = &m_shader;
-        statesCopy.texture   = &m_logoTexture;
-        statesCopy.transform = m_transform;
+        states.shader    = &m_shader;
+        states.texture   = &m_logoTexture;
+        states.transform = m_transform;
 
         // Draw the point cloud
-        target.draw(m_pointCloud, statesCopy);
+        target.draw(m_pointCloud, states);
     }
 
 private:
@@ -400,12 +400,12 @@ int main()
                 switch (event.key.code)
                 {
                     // Escape key: exit
-                    case sf::Keyboard::Escape:
+                    case sf::Keyboard::Key::Escape:
                         window.close();
                         break;
 
                     // Left arrow key: previous shader
-                    case sf::Keyboard::Left:
+                    case sf::Keyboard::Key::Left:
                         if (current == 0)
                             current = effects.size() - 1;
                         else
@@ -414,7 +414,7 @@ int main()
                         break;
 
                     // Right arrow key: next shader
-                    case sf::Keyboard::Right:
+                    case sf::Keyboard::Key::Right:
                         if (current == effects.size() - 1)
                             current = 0;
                         else

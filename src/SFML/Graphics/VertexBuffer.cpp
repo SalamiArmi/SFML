@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////
 //
 // SFML - Simple and Fast Multimedia Library
-// Copyright (C) 2007-2023 Laurent Gomila (laurent@sfml-dev.org)
+// Copyright (C) 2007-2024 Laurent Gomila (laurent@sfml-dev.org)
 //
 // This software is provided 'as-is', without any express or implied warranty.
 // In no event will the authors be held liable for any damages arising from the use of this software.
@@ -26,6 +26,7 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <SFML/Graphics/GLCheck.hpp>
+#include <SFML/Graphics/GLExtensions.hpp>
 #include <SFML/Graphics/RenderTarget.hpp>
 #include <SFML/Graphics/Vertex.hpp>
 #include <SFML/Graphics/VertexBuffer.hpp>
@@ -38,6 +39,7 @@
 #include <cstddef>
 #include <cstring>
 
+
 namespace
 {
 // A nested named namespace is used here to allow unity builds of SFML.
@@ -47,9 +49,9 @@ GLenum usageToGlEnum(sf::VertexBuffer::Usage usage)
 {
     switch (usage)
     {
-        case sf::VertexBuffer::Static:
+        case sf::VertexBuffer::Usage::Static:
             return GLEXT_GL_STATIC_DRAW;
-        case sf::VertexBuffer::Dynamic:
+        case sf::VertexBuffer::Usage::Dynamic:
             return GLEXT_GL_DYNAMIC_DRAW;
         default:
             return GLEXT_GL_STREAM_DRAW;
@@ -346,7 +348,7 @@ bool VertexBuffer::isAvailable()
 
 
 ////////////////////////////////////////////////////////////
-void VertexBuffer::draw(RenderTarget& target, const RenderStates& states) const
+void VertexBuffer::draw(RenderTarget& target, RenderStates states) const
 {
     if (m_buffer && m_size)
         target.draw(*this, 0, m_size, states);
