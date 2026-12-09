@@ -1,5 +1,8 @@
 #include <SFML/Window/Cursor.hpp>
 
+// Other 1st party headers
+#include <SFML/System/Exception.hpp>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <WindowUtil.hpp>
@@ -10,60 +13,69 @@ TEST_CASE("[Window] sf::Cursor", runDisplayTests())
 {
     SECTION("Type traits")
     {
+        STATIC_CHECK(!std::is_default_constructible_v<sf::Cursor>);
         STATIC_CHECK(!std::is_copy_constructible_v<sf::Cursor>);
         STATIC_CHECK(!std::is_copy_assignable_v<sf::Cursor>);
         STATIC_CHECK(std::is_nothrow_move_constructible_v<sf::Cursor>);
         STATIC_CHECK(std::is_nothrow_move_assignable_v<sf::Cursor>);
     }
 
-    SECTION("Construction")
+    SECTION("Constructor")
     {
-        const sf::Cursor cursor;
-    }
-
-    SECTION("Move semantics")
-    {
-        SECTION("Construction")
+        SECTION("Pixels")
         {
-            sf::Cursor       movedCursor;
-            const sf::Cursor cursor(std::move(movedCursor));
+            static constexpr std::array<std::uint8_t, 4> pixels{};
+
+            CHECK_THROWS_AS(sf::Cursor(nullptr, {}, {}), sf::Exception);
+            CHECK_THROWS_AS(sf::Cursor(pixels.data(), {0, 1}, {}), sf::Exception);
+            CHECK_THROWS_AS(sf::Cursor(pixels.data(), {1, 0}, {}), sf::Exception);
+            CHECK_NOTHROW(sf::Cursor(pixels.data(), {1, 1}, {}));
         }
 
-        SECTION("Assignment")
+        SECTION("System")
         {
-            sf::Cursor movedCursor;
-            sf::Cursor cursor;
-            cursor = std::move(movedCursor);
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::Hand));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeHorizontal));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeVertical));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeLeft));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeRight));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeTop));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeBottom));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeTopLeft));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeTopRight));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeBottomLeft));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::SizeBottomRight));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::Cross));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::Help));
+            CHECK_NOTHROW(sf::Cursor(sf::Cursor::Type::NotAllowed));
         }
     }
 
     SECTION("loadFromPixels()")
     {
-        sf::Cursor                  cursor;
-        std::array<std::uint8_t, 4> pixels{};
+        static constexpr std::array<std::uint8_t, 4> pixels{};
 
-        CHECK(!cursor.loadFromPixels(nullptr, {}, {}));
-        CHECK(!cursor.loadFromPixels(pixels.data(), {0, 1}, {}));
-        CHECK(!cursor.loadFromPixels(pixels.data(), {1, 0}, {}));
-        CHECK(cursor.loadFromPixels(pixels.data(), {1, 1}, {}));
+        CHECK(!sf::Cursor::createFromPixels(nullptr, {}, {}));
+        CHECK(!sf::Cursor::createFromPixels(pixels.data(), {0, 1}, {}));
+        CHECK(!sf::Cursor::createFromPixels(pixels.data(), {1, 0}, {}));
+        CHECK(sf::Cursor::createFromPixels(pixels.data(), {1, 1}, {}));
     }
 
     SECTION("loadFromSystem()")
     {
-        sf::Cursor cursor;
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::Hand));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeHorizontal));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeVertical));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeLeft));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeRight));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeTop));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeBottom));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeTopLeft));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeTopRight));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeBottomLeft));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::SizeBottomRight));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::Cross));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::Help));
-        CHECK(cursor.loadFromSystem(sf::Cursor::Type::NotAllowed));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::Hand));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeHorizontal));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeVertical));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeLeft));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeRight));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeTop));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeBottom));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeTopLeft));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeTopRight));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeBottomLeft));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::SizeBottomRight));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::Cross));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::Help));
+        CHECK(sf::Cursor::createFromSystem(sf::Cursor::Type::NotAllowed));
     }
 }

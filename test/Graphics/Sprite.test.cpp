@@ -13,13 +13,16 @@ TEST_CASE("[Graphics] sf::Sprite", runDisplayTests())
     SECTION("Type traits")
     {
         STATIC_CHECK(!std::is_constructible_v<sf::Sprite, sf::Texture&&>);
+        STATIC_CHECK(!std::is_constructible_v<sf::Sprite, const sf::Texture&&>);
+        STATIC_CHECK(!std::is_constructible_v<sf::Sprite, sf::Texture&&, const sf::IntRect&>);
+        STATIC_CHECK(!std::is_constructible_v<sf::Sprite, const sf::Texture&&, const sf::IntRect&>);
         STATIC_CHECK(std::is_copy_constructible_v<sf::Sprite>);
         STATIC_CHECK(std::is_copy_assignable_v<sf::Sprite>);
         STATIC_CHECK(std::is_nothrow_move_constructible_v<sf::Sprite>);
         STATIC_CHECK(std::is_nothrow_move_assignable_v<sf::Sprite>);
     }
 
-    const sf::Texture texture;
+    const sf::Texture texture(sf::Vector2u(64, 64));
 
     SECTION("Construction")
     {
@@ -27,10 +30,10 @@ TEST_CASE("[Graphics] sf::Sprite", runDisplayTests())
         {
             const sf::Sprite sprite(texture);
             CHECK(&sprite.getTexture() == &texture);
-            CHECK(sprite.getTextureRect() == sf::IntRect());
+            CHECK(sprite.getTextureRect() == sf::IntRect({}, {64, 64}));
             CHECK(sprite.getColor() == sf::Color::White);
-            CHECK(sprite.getLocalBounds() == sf::FloatRect());
-            CHECK(sprite.getGlobalBounds() == sf::FloatRect());
+            CHECK(sprite.getLocalBounds() == sf::FloatRect({}, {64, 64}));
+            CHECK(sprite.getGlobalBounds() == sf::FloatRect({}, {64, 64}));
         }
 
         SECTION("Texture and rectangle constructor")
@@ -42,12 +45,22 @@ TEST_CASE("[Graphics] sf::Sprite", runDisplayTests())
             CHECK(sprite.getLocalBounds() == sf::FloatRect({0, 0}, {40, 60}));
             CHECK(sprite.getGlobalBounds() == sf::FloatRect({0, 0}, {40, 60}));
         }
+
+        SECTION("Negative-size texture rectangle")
+        {
+            const sf::Sprite sprite(texture, {{0, 0}, {-40, -60}});
+            CHECK(&sprite.getTexture() == &texture);
+            CHECK(sprite.getTextureRect() == sf::IntRect({0, 0}, {-40, -60}));
+            CHECK(sprite.getColor() == sf::Color::White);
+            CHECK(sprite.getLocalBounds() == sf::FloatRect({0, 0}, {40, 60}));
+            CHECK(sprite.getGlobalBounds() == sf::FloatRect({0, 0}, {40, 60}));
+        }
     }
 
     SECTION("Set/get texture")
     {
         sf::Sprite        sprite(texture);
-        const sf::Texture otherTexture;
+        const sf::Texture otherTexture(sf::Vector2u(64, 64));
         sprite.setTexture(otherTexture);
         CHECK(&sprite.getTexture() == &otherTexture);
     }

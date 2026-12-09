@@ -68,6 +68,18 @@ public:
     ~SoundStream() override;
 
     ////////////////////////////////////////////////////////////
+    /// \brief Move constructor
+    ///
+    ////////////////////////////////////////////////////////////
+    SoundStream(SoundStream&&) noexcept;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Move assignment
+    ///
+    ////////////////////////////////////////////////////////////
+    SoundStream& operator=(SoundStream&&) noexcept;
+
+    ////////////////////////////////////////////////////////////
     /// \brief Start or resume playing the audio stream
     ///
     /// This function starts the stream if it was stopped, resumes
@@ -76,7 +88,7 @@ public:
     /// This function uses its own thread so that it doesn't block
     /// the rest of the program while the stream is played.
     ///
-    /// \see pause, stop
+    /// \see `pause`, `stop`
     ///
     ////////////////////////////////////////////////////////////
     void play() override;
@@ -87,7 +99,7 @@ public:
     /// This function pauses the stream if it was playing,
     /// otherwise (stream already paused or stopped) it has no effect.
     ///
-    /// \see play, stop
+    /// \see `play`, `stop`
     ///
     ////////////////////////////////////////////////////////////
     void pause() override;
@@ -97,9 +109,9 @@ public:
     ///
     /// This function stops the stream if it was playing or paused,
     /// and does nothing if it was already stopped.
-    /// It also resets the playing position (unlike pause()).
+    /// It also resets the playing position (unlike `pause()`).
     ///
-    /// \see play, pause
+    /// \see `play`, `pause`
     ///
     ////////////////////////////////////////////////////////////
     void stop() override;
@@ -112,7 +124,7 @@ public:
     /// \return Number of channels
     ///
     ////////////////////////////////////////////////////////////
-    unsigned int getChannelCount() const;
+    [[nodiscard]] unsigned int getChannelCount() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the stream sample rate of the stream
@@ -123,18 +135,18 @@ public:
     /// \return Sample rate, in number of samples per second
     ///
     ////////////////////////////////////////////////////////////
-    unsigned int getSampleRate() const;
+    [[nodiscard]] unsigned int getSampleRate() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the map of position in sample frame to sound channel
     ///
     /// This is used to map a sample in the sample stream to a
-    /// position during spatialisation.
+    /// position during spatialization.
     ///
     /// \return Map of position in sample frame to sound channel
     ///
     ////////////////////////////////////////////////////////////
-    std::vector<SoundChannel> getChannelMap() const;
+    [[nodiscard]] std::vector<SoundChannel> getChannelMap() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the current status of the stream (stopped, paused, playing)
@@ -142,7 +154,7 @@ public:
     /// \return Current status
     ///
     ////////////////////////////////////////////////////////////
-    Status getStatus() const override;
+    [[nodiscard]] Status getStatus() const override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Change the current playing position of the stream
@@ -154,7 +166,7 @@ public:
     ///
     /// \param timeOffset New playing position, from the beginning of the stream
     ///
-    /// \see getPlayingOffset
+    /// \see `getPlayingOffset`
     ///
     ////////////////////////////////////////////////////////////
     void setPlayingOffset(Time timeOffset);
@@ -164,35 +176,46 @@ public:
     ///
     /// \return Current playing position, from the beginning of the stream
     ///
-    /// \see setPlayingOffset
+    /// \see `setPlayingOffset`
     ///
     ////////////////////////////////////////////////////////////
-    Time getPlayingOffset() const;
+    [[nodiscard]] Time getPlayingOffset() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Set whether or not the stream should loop after reaching the end
     ///
     /// If set, the stream will restart from beginning after
     /// reaching the end and so on, until it is stopped or
-    /// setLoop(false) is called.
-    /// The default looping state for streams is false.
+    /// `setLooping(false)` is called.
+    /// The default looping state for streams is `false`.
     ///
-    /// \param loop True to play in loop, false to play once
+    /// \param loop `true` to play in loop, `false` to play once
     ///
-    /// \see getLoop
+    /// \see `isLooping`
     ///
     ////////////////////////////////////////////////////////////
-    void setLoop(bool loop);
+    void setLooping(bool loop);
 
     ////////////////////////////////////////////////////////////
     /// \brief Tell whether or not the stream is in loop mode
     ///
-    /// \return True if the stream is looping, false otherwise
+    /// \return `true` if the stream is looping, `false` otherwise
     ///
-    /// \see setLoop
+    /// \see `setLooping`
     ///
     ////////////////////////////////////////////////////////////
-    bool getLoop() const;
+    [[nodiscard]] bool isLooping() const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Set the effect processor to be applied to the sound
+    ///
+    /// The effect processor is a callable that will be called
+    /// with sound data to be processed.
+    ///
+    /// \param effectProcessor The effect processor to attach to this sound, attach an empty processor to disable processing
+    ///
+    ////////////////////////////////////////////////////////////
+    void setEffectProcessor(EffectProcessor effectProcessor) override;
 
 protected:
     ////////////////////////////////////////////////////////////
@@ -208,7 +231,7 @@ protected:
     ///
     /// This function must be called by derived classes as soon
     /// as they know the audio settings of the stream to play.
-    /// Any attempt to manipulate the stream (play(), ...) before
+    /// Any attempt to manipulate the stream (`play()`, ...) before
     /// calling this function will fail.
     /// It can be called multiple times if the settings of the
     /// audio stream change, but only when the stream is stopped.
@@ -227,14 +250,14 @@ protected:
     /// the audio samples to play. It is called continuously by the
     /// streaming loop, in a separate thread.
     /// The source can choose to stop the streaming loop at any time, by
-    /// returning false to the caller.
-    /// If you return true (i.e. continue streaming) it is important that
+    /// returning `false` to the caller.
+    /// If you return `true` (i.e. continue streaming) it is important that
     /// the returned array of samples is not empty; this would stop the stream
     /// due to an internal limitation.
     ///
     /// \param data Chunk of data to fill
     ///
-    /// \return True to continue playback, false to stop
+    /// \return `true` to continue playback, `false` to stop
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] virtual bool onGetData(Chunk& data) = 0;
@@ -255,9 +278,9 @@ protected:
     ///
     /// This function can be overridden by derived classes to
     /// allow implementation of custom loop points. Otherwise,
-    /// it just calls onSeek(Time::Zero) and returns 0.
+    /// it just calls `onSeek(Time::Zero)` and returns 0.
     ///
-    /// \return The seek position after looping (or std::nullopt if there's no loop)
+    /// \return The seek position after looping (or `std::nullopt` if there's no loop)
     ///
     ////////////////////////////////////////////////////////////
     virtual std::optional<std::uint64_t> onLoop();
@@ -269,13 +292,13 @@ private:
     /// \return The sound object
     ///
     ////////////////////////////////////////////////////////////
-    void* getSound() const override;
+    [[nodiscard]] void* getSound() const override;
 
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
     struct Impl;
-    const std::unique_ptr<Impl> m_impl; //!< Implementation details
+    std::unique_ptr<Impl> m_impl; //!< Implementation details
 };
 
 } // namespace sf
@@ -285,7 +308,7 @@ private:
 /// \class sf::SoundStream
 /// \ingroup audio
 ///
-/// Unlike audio buffers (see sf::SoundBuffer), audio streams
+/// Unlike audio buffers (see `sf::SoundBuffer`), audio streams
 /// are never completely loaded in memory. Instead, the audio
 /// data is acquired continuously while the stream is playing.
 /// This behavior allows to play a sound with no loading delay,
@@ -296,19 +319,19 @@ private:
 /// or files that would take a lot of time to be received
 /// (sounds played over the network).
 ///
-/// sf::SoundStream is a base class that doesn't care about the
+/// `sf::SoundStream` is a base class that doesn't care about the
 /// stream source, which is left to the derived class. SFML provides
-/// a built-in specialization for big files (see sf::Music).
+/// a built-in specialization for big files (see `sf::Music`).
 /// No network stream source is provided, but you can write your own
 /// by combining this class with the network module.
 ///
 /// A derived class has to override two virtual functions:
-/// \li onGetData fills a new chunk of audio data to be played
-/// \li onSeek changes the current playing position in the source
+/// \li `onGetData` fills a new chunk of audio data to be played
+/// \li `onSeek` changes the current playing position in the source
 ///
 /// It is important to note that each SoundStream is played in its
 /// own separate thread, so that the streaming loop doesn't block the
-/// rest of the program. In particular, the OnGetData and OnSeek
+/// rest of the program. In particular, the `onGetData` and `onSeek`
 /// virtual functions may sometimes be called from this separate thread.
 /// It is important to keep this in mind, because you may have to take
 /// care of synchronization issues if you share data between threads.
@@ -323,11 +346,11 @@ private:
 ///     {
 ///         // Open the source and get audio settings
 ///         ...
-///         unsigned int channelCount = ...;
-///         unsigned int sampleRate = ...;
+///         unsigned int channelCount = 2; // Stereo
+///         unsigned int sampleRate = 44100; // 44100 Hz
 ///
 ///         // Initialize the stream -- important!
-///         initialize(channelCount, sampleRate);
+///         initialize(channelCount, sampleRate, {sf::SoundChannel::FrontLeft, sf::SoundChannel::FrontRight});
 ///         return true;
 ///     }
 ///
@@ -357,6 +380,6 @@ private:
 /// stream.play();
 /// \endcode
 ///
-/// \see sf::Music
+/// \see `sf::Music`
 ///
 ////////////////////////////////////////////////////////////

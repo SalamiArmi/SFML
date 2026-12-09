@@ -14,35 +14,17 @@ TEST_CASE("[Graphics] sf::Text", runDisplayTests())
     SECTION("Type traits")
     {
         STATIC_CHECK(!std::is_constructible_v<sf::Text, sf::Font&&, sf::String, unsigned int>);
+        STATIC_CHECK(!std::is_constructible_v<sf::Text, const sf::Font&&, sf::String, unsigned int>);
         STATIC_CHECK(std::is_copy_constructible_v<sf::Text>);
         STATIC_CHECK(std::is_copy_assignable_v<sf::Text>);
         STATIC_CHECK(std::is_nothrow_move_constructible_v<sf::Text>);
         STATIC_CHECK(std::is_nothrow_move_assignable_v<sf::Text>);
     }
 
-    sf::Font font;
-    REQUIRE(font.loadFromFile("Graphics/tuffy.ttf"));
+    const sf::Font font("Graphics/tuffy.ttf");
 
     SECTION("Construction")
     {
-        SECTION("Font constructor with empty font")
-        {
-            const sf::Font emptyFont;
-            const sf::Text text(emptyFont);
-            CHECK(text.getString() == "");
-            CHECK(&text.getFont() == &emptyFont);
-            CHECK(text.getCharacterSize() == 30);
-            CHECK(text.getLetterSpacing() == 1.f);
-            CHECK(text.getLineSpacing() == 1.f);
-            CHECK(text.getStyle() == sf::Text::Regular);
-            CHECK(text.getFillColor() == sf::Color::White);
-            CHECK(text.getOutlineColor() == sf::Color::Black);
-            CHECK(text.getOutlineThickness() == 0);
-            CHECK(text.findCharacterPos(0) == sf::Vector2f());
-            CHECK(text.getLocalBounds() == sf::FloatRect());
-            CHECK(text.getGlobalBounds() == sf::FloatRect());
-        }
-
         SECTION("Font constructor")
         {
             const sf::Text text(font);
@@ -105,7 +87,7 @@ TEST_CASE("[Graphics] sf::Text", runDisplayTests())
     SECTION("Set/get font")
     {
         sf::Text       text(font);
-        const sf::Font otherFont;
+        const sf::Font otherFont("Graphics/tuffy.ttf");
         text.setFont(otherFont);
         CHECK(&text.getFont() == &otherFont);
     }

@@ -30,6 +30,7 @@
 #include <SFML/Audio/SoundFileWriter.hpp>
 
 #include <FLAC/stream_encoder.h>
+#include <array>
 #include <filesystem>
 #include <memory>
 #include <vector>
@@ -51,7 +52,7 @@ public:
     ///
     /// \param filename Path of the sound file to check
     ///
-    /// \return True if the file can be written by this writer
+    /// \return `true` if the file can be written by this writer
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] static bool check(const std::filesystem::path& filename);
@@ -64,7 +65,7 @@ public:
     /// \param channelCount Number of channels of the sound
     /// \param channelMap   Map of position in sample frame to sound channel
     ///
-    /// \return True if the file was successfully opened
+    /// \return `true` if the file was successfully opened
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] bool open(const std::filesystem::path&     filename,
@@ -91,8 +92,8 @@ private:
     };
     std::unique_ptr<FLAC__StreamEncoder, FlacStreamEncoderDeleter> m_encoder;        //!< FLAC stream encoder
     unsigned int                                                   m_channelCount{}; //!< Number of channels
-    std::size_t               m_remapTable[8]{}; //!< Table we use to remap source to target channel order
-    std::vector<std::int32_t> m_samples32;       //!< Conversion buffer
+    std::array<std::size_t, 8> m_remapTable{}; //!< Table we use to remap source to target channel order
+    std::vector<std::int32_t>  m_samples32;    //!< Conversion buffer
 };
 
 } // namespace sf::priv

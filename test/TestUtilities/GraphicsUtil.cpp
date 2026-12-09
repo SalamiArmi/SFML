@@ -72,7 +72,7 @@ std::ostream& operator<<(std::ostream& os, const StencilMode& stencilMode)
               << stencilMode.stencilOnly << " )";
 }
 
-std::ostream& operator<<(std::ostream& os, const Color& color)
+std::ostream& operator<<(std::ostream& os, Color color)
 {
     return os << "0x" << std::hex << color.toInteger() << std::dec << " (r=" << int{color.r} << ", g=" << int{color.g}
               << ", b=" << int{color.b} << ", a=" << int{color.a} << ")";
@@ -92,7 +92,7 @@ std::ostream& operator<<(std::ostream& os, const Rect<T>& rect)
 {
     const auto flags = os.flags();
     setStreamPrecision(os, std::numeric_limits<T>::max_digits10);
-    os << "(left=" << rect.left << ", top=" << rect.top << ", width=" << rect.width << ", height=" << rect.height << ")";
+    os << "(position=" << rect.position << ", size=" << rect.size << ")";
     os.flags(flags);
     return os;
 }

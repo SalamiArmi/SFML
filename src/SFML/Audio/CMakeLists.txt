@@ -15,6 +15,8 @@ set(SRC
     ${SRCROOT}/MiniaudioUtils.cpp
     ${SRCROOT}/Music.cpp
     ${INCROOT}/Music.hpp
+    ${SRCROOT}/PlaybackDevice.cpp
+    ${INCROOT}/PlaybackDevice.hpp
     ${SRCROOT}/Sound.cpp
     ${INCROOT}/Sound.hpp
     ${SRCROOT}/SoundBuffer.cpp
@@ -84,7 +86,10 @@ sfml_add_library(Audio
 target_compile_definitions(sfml-audio PRIVATE OV_EXCLUDE_STATIC_CALLBACKS FLAC__NO_DLL)
 
 # disable miniaudio features we do not use
-target_compile_definitions(sfml-audio PRIVATE MA_NO_DECODING MA_NO_ENCODING MA_NO_RESOURCE_MANAGER MA_NO_GENERATION)
+target_compile_definitions(sfml-audio PRIVATE MA_NO_MP3 MA_NO_FLAC MA_NO_ENCODING MA_NO_RESOURCE_MANAGER MA_NO_GENERATION)
+
+# use standard fixed-width integer types
+target_compile_definitions(sfml-audio PRIVATE MA_USE_STDINT)
 
 # setup dependencies
 target_link_libraries(sfml-audio

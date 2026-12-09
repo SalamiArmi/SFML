@@ -31,6 +31,7 @@
 #include <SFML/Audio/SoundBuffer.hpp>
 
 #include <SFML/System/Err.hpp>
+#include <SFML/System/Exception.hpp>
 
 #include <exception>
 #include <ostream>
@@ -39,6 +40,42 @@
 
 namespace sf
 {
+////////////////////////////////////////////////////////////
+SoundBuffer::SoundBuffer(const std::filesystem::path& filename)
+{
+    if (!loadFromFile(filename))
+        throw sf::Exception("Failed to open sound buffer from file");
+}
+
+
+////////////////////////////////////////////////////////////
+SoundBuffer::SoundBuffer(const void* data, std::size_t sizeInBytes)
+{
+    if (!loadFromMemory(data, sizeInBytes))
+        throw sf::Exception("Failed to open sound buffer from memory");
+}
+
+
+////////////////////////////////////////////////////////////
+SoundBuffer::SoundBuffer(InputStream& stream)
+{
+    if (!loadFromStream(stream))
+        throw sf::Exception("Failed to open sound buffer from stream");
+}
+
+
+////////////////////////////////////////////////////////////
+SoundBuffer::SoundBuffer(const std::int16_t*              samples,
+                         std::uint64_t                    sampleCount,
+                         unsigned int                     channelCount,
+                         unsigned int                     sampleRate,
+                         const std::vector<SoundChannel>& channelMap)
+{
+    if (!loadFromSamples(samples, sampleCount, channelCount, sampleRate, channelMap))
+        throw sf::Exception("Failed to open sound buffer from samples");
+}
+
+
 ////////////////////////////////////////////////////////////
 SoundBuffer::SoundBuffer(const SoundBuffer& copy)
 {
@@ -73,8 +110,9 @@ bool SoundBuffer::loadFromFile(const std::filesystem::path& filename)
     InputSoundFile file;
     if (file.openFromFile(filename))
         return initialize(file);
-    else
-        return false;
+
+    err() << "Failed to open sound buffer from file" << std::endl;
+    return false;
 }
 
 
@@ -84,8 +122,9 @@ bool SoundBuffer::loadFromMemory(const void* data, std::size_t sizeInBytes)
     InputSoundFile file;
     if (file.openFromMemory(data, sizeInBytes))
         return initialize(file);
-    else
-        return false;
+
+    err() << "Failed to open sound buffer from memory" << std::endl;
+    return false;
 }
 
 
@@ -95,8 +134,9 @@ bool SoundBuffer::loadFromStream(InputStream& stream)
     InputSoundFile file;
     if (file.openFromStream(stream))
         return initialize(file);
-    else
-        return false;
+
+    err() << "Failed to open sound buffer from stream" << std::endl;
+    return false;
 }
 
 
@@ -115,17 +155,15 @@ bool SoundBuffer::loadFromSamples(const std::int16_t*              samples,
         // Update the internal buffer with the new samples
         return update(channelCount, sampleRate, channelMap);
     }
-    else
-    {
-        // Error...
-        err() << "Failed to load sound buffer from samples ("
-              << "array: " << samples << ", "
-              << "count: " << sampleCount << ", "
-              << "channels: " << channelCount << ", "
-              << "samplerate: " << sampleRate << ")" << std::endl;
 
-        return false;
-    }
+    // Error...
+    err() << "Failed to load sound buffer from samples ("
+          << "array: " << samples << ", "
+          << "count: " << sampleCount << ", "
+          << "channels: " << channelCount << ", "
+          << "samplerate: " << sampleRate << ")" << std::endl;
+
+    return false;
 }
 
 
@@ -141,10 +179,8 @@ bool SoundBuffer::saveToFile(const std::filesystem::path& filename) const
 
         return true;
     }
-    else
-    {
-        return false;
-    }
+
+    return false;
 }
 
 
@@ -216,12 +252,16 @@ bool SoundBuffer::initialize(InputSoundFile& file)
     if (file.read(m_samples.data(), sampleCount) == sampleCount)
     {
         // Update the internal buffer with the new samples
-        return update(file.getChannelCount(), file.getSampleRate(), file.getChannelMap());
+        if (!update(file.getChannelCount(), file.getSampleRate(), file.getChannelMap()))
+        {
+            err() << "Failed to initialize sound buffer (internal update failure)" << std::endl;
+            return false;
+        }
+
+        return true;
     }
-    else
-    {
-        return false;
-    }
+
+    return false;
 }
 
 

@@ -31,13 +31,14 @@
 #include <SFML/System/Err.hpp>
 
 #include <AppKit/AppKit.h>
+#include <array>
 #include <ostream>
 
 namespace
 {
 const std::uint8_t unknownVirtualCode = 0xff;
 const bool         isIsoKeyboard      = (KBGetLayoutType(LMGetKbdType()) == kKeyboardISO);
-}
+} // namespace
 
 namespace sf::priv
 {
@@ -92,7 +93,7 @@ CFDictionaryRef HIDInputManager::copyDevicesMask(std::uint32_t page, std::uint32
 
 
 ////////////////////////////////////////////////////////
-Keyboard::Key HIDInputManager::localizedKey(UniChar ch)
+Keyboard::Key HIDInputManager::localizedKey(char16_t ch)
 {
     // Apple is using the private range 0xE000 - 0xF8FF for special keys.
     // Otherwise one can refer to the usual Unicode table.
@@ -251,7 +252,7 @@ Keyboard::Key HIDInputManager::localizedKey(UniChar ch)
 
 
 ////////////////////////////////////////////////////////
-UniChar HIDInputManager::toUnicode(Keyboard::Key key)
+char16_t HIDInputManager::toUnicode(Keyboard::Key key)
 {
     // clang-format off
     switch (key)
@@ -380,7 +381,7 @@ UniChar HIDInputManager::toUnicode(Keyboard::Key key)
 
 
 ////////////////////////////////////////////////////////
-Keyboard::Scancode HIDInputManager::nonLocalizedKey(UniChar virtualKeycode)
+Keyboard::Scancode HIDInputManager::nonLocalizedKey(char16_t virtualKeycode)
 {
     // See Chapter 2, esp. Figure 2-10 of
     // https://developer.apple.com/legacy/library/documentation/mac/pdf/MacintoshToolboxEssentials.pdf
@@ -562,6 +563,13 @@ bool HIDInputManager::isKeyPressed(Keyboard::Key key)
 ////////////////////////////////////////////////////////////
 bool HIDInputManager::isKeyPressed(Keyboard::Scancode code)
 {
+    // Lazy load m_keys to prevent unnecessary macOS input monitoring permission requests
+    if (!m_keysInitialized)
+    {
+        initializeKeyboard();
+        m_keysInitialized = true;
+    }
+
     return (code != Keyboard::Scan::Unknown) && isPressed(m_keys[code]);
 }
 
@@ -689,9 +697,9 @@ String HIDInputManager::getDescription(Keyboard::Scancode code)
         default:
         {
             // Phase 2: Try to convert the key to unicode
-            const UniChar unicode = toUnicode(localize(code));
+            const char16_t unicode = toUnicode(localize(code));
             if (unicode != 0x00)
-                return {static_cast<char32_t>(unicode)};
+                return {char32_t{unicode}};
         }
 
         // Phase 3: Return final fallback
@@ -716,7 +724,6 @@ HIDInputManager::HIDInputManager()
     }
 
     // Build up our knowledge of the hardware
-    initializeKeyboard();
     buildMappings();
 
     // Register for notification on keyboard layout changes
@@ -862,11 +869,10 @@ void HIDInputManager::buildMappings()
         if (translateToString)
         {
             // Unicode string length is usually less or equal to 4
-            const UniCharCount  maxLength = 4;
-            UniChar             string[maxLength];
-            UniCharCount        length       = 0;
-            std::uint32_t       deadKeyState = 0;     // unused value
-            const std::uint32_t modifiers    = 0x100; // no modifiers
+            std::array<UniChar, 4> string{};
+            UniCharCount           length       = 0;
+            std::uint32_t          deadKeyState = 0;     // unused value
+            const std::uint32_t    modifiers    = 0x100; // no modifiers
 
             // Use current layout for translation
             const OSStatus error = UCKeyTranslate(layout,
@@ -876,9 +882,9 @@ void HIDInputManager::buildMappings()
                                                   LMGetKbdType(),
                                                   kUCKeyTranslateNoDeadKeysMask,
                                                   &deadKeyState,
-                                                  maxLength,
+                                                  string.size(),
                                                   &length,
-                                                  string);
+                                                  string.data());
 
             if (error != noErr)
             {
@@ -924,13 +930,17 @@ void HIDInputManager::freeUp()
 
     m_manager = nil;
 
-    for (auto& key : m_keys)
+    if (m_keysInitialized)
     {
-        for (IOHIDElementRef iohidElementRef : key)
-            CFRelease(iohidElementRef);
+        for (auto& key : m_keys)
+        {
+            for (IOHIDElementRef iohidElementRef : key)
+                CFRelease(iohidElementRef);
 
-        key.clear();
+            key.clear();
+        }
     }
+    m_keysInitialized = false;
 }
 
 

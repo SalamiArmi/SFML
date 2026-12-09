@@ -41,28 +41,22 @@ struct SFMLmainWindow
 {
     SFMLmainWindow(sf::WindowHandle win) : renderWindow(win)
     {
-        const std::filesystem::path resPath = [[[NSBundle mainBundle] resourcePath] tostdstring];
-        if (!logo.loadFromFile(resPath / "logo.png"))
-            NSLog(@"Couldn't load the logo image");
-
         logo.setSmooth(true);
 
         sprite.setOrigin(sprite.getLocalBounds().getCenter());
         sprite.scale({0.3f, 0.3f});
         sprite.setPosition(sf::Vector2f(renderWindow.getSize()) / 2.f);
 
-        if (!font.loadFromFile(resPath / "tuffy.ttf"))
-            NSLog(@"Couldn't load the font");
-
         text.setFillColor(sf::Color::White);
     }
 
-    sf::RenderWindow renderWindow;
-    sf::Font         font;
-    sf::Text         text{font};
-    sf::Texture      logo;
-    sf::Sprite       sprite{logo};
-    sf::Color        background{sf::Color::Blue};
+    std::filesystem::path resPath{[[[NSBundle mainBundle] resourcePath] tostdstring]};
+    sf::RenderWindow      renderWindow;
+    sf::Font              font{resPath / "tuffy.ttf"};
+    sf::Text              text{font};
+    sf::Texture           logo{resPath / "logo.png"};
+    sf::Sprite            sprite{logo};
+    sf::Color             background{sf::Color::Blue};
 };
 
 // Private stuff
@@ -126,7 +120,7 @@ struct SFMLmainWindow
          * periodically we need to add it to the two above runloop mode.
          *
          * The default mode allows timer firing while the user doesn't do anything
-         * while the second mode allows timer firing while he is using a slider
+         * while the second mode allows timer firing while they are using a slider
          * or a menu.
          */
 

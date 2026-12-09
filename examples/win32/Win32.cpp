@@ -68,7 +68,7 @@ int main()
     windowClass.lpszClassName = TEXT("SFML App");
     RegisterClass(&windowClass);
 
-    // Let's create the main window
+    // Create the main window
     HWND window = CreateWindow(TEXT("SFML App"),
                                TEXT("SFML Win32"),
                                WS_SYSMENU | WS_VISIBLE,
@@ -84,7 +84,7 @@ int main()
     // Add a button for exiting
     button = CreateWindow(TEXT("BUTTON"), TEXT("Quit"), WS_CHILD | WS_VISIBLE, 560, 440, 80, 40, window, nullptr, instance, nullptr);
 
-    // Let's create two SFML views
+    // Create two SFML views
     HWND             view1 = CreateWindow(TEXT("STATIC"),
                               nullptr,
                               WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS,
@@ -111,12 +111,10 @@ int main()
     sf::RenderWindow sfmlView2(view2);
 
     // Load some textures to display
-    sf::Texture texture1;
-    sf::Texture texture2;
-    if (!texture1.loadFromFile("resources/image1.jpg") || !texture2.loadFromFile("resources/image2.jpg"))
-        return EXIT_FAILURE;
-    sf::Sprite sprite1(texture1);
-    sf::Sprite sprite2(texture2);
+    const sf::Texture texture1("resources/image1.jpg");
+    const sf::Texture texture2("resources/image2.jpg");
+    sf::Sprite        sprite1(texture1);
+    sf::Sprite        sprite2(texture2);
     sprite1.setOrigin(sf::Vector2f(texture1.getSize()) / 2.f);
     sprite1.setPosition(sprite1.getOrigin());
 

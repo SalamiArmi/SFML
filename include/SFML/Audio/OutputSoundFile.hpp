@@ -49,6 +49,33 @@ class SFML_AUDIO_API OutputSoundFile
 {
 public:
     ////////////////////////////////////////////////////////////
+    /// \brief Default constructor
+    ///
+    /// Construct an output sound file that is not associated
+    /// with a file to write.
+    ///
+    ////////////////////////////////////////////////////////////
+    OutputSoundFile() = default;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Construct the sound file from the disk for writing
+    ///
+    /// The supported audio formats are: WAV, OGG/Vorbis, FLAC.
+    ///
+    /// \param filename     Path of the sound file to write
+    /// \param sampleRate   Sample rate of the sound
+    /// \param channelCount Number of channels in the sound
+    /// \param channelMap   Map of position in sample frame to sound channel
+    ///
+    /// \throws sf::Exception if the file could not be opened successfully
+    ///
+    ////////////////////////////////////////////////////////////
+    OutputSoundFile(const std::filesystem::path&     filename,
+                    unsigned int                     sampleRate,
+                    unsigned int                     channelCount,
+                    const std::vector<SoundChannel>& channelMap);
+
+    ////////////////////////////////////////////////////////////
     /// \brief Open the sound file from the disk for writing
     ///
     /// The supported audio formats are: WAV, OGG/Vorbis, FLAC.
@@ -58,7 +85,7 @@ public:
     /// \param channelCount Number of channels in the sound
     /// \param channelMap   Map of position in sample frame to sound channel
     ///
-    /// \return True if the file was successfully opened
+    /// \return `true` if the file was successfully opened
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] bool openFromFile(const std::filesystem::path&     filename,
@@ -96,16 +123,14 @@ private:
 /// \ingroup audio
 ///
 /// This class encodes audio samples to a sound file. It is
-/// used internally by higher-level classes such as sf::SoundBuffer,
+/// used internally by higher-level classes such as `sf::SoundBuffer`,
 /// but can also be useful if you want to create audio files from
 /// custom data sources, like generated audio samples.
 ///
 /// Usage example:
 /// \code
 /// // Create a sound file, ogg/vorbis format, 44100 Hz, stereo
-/// sf::OutputSoundFile file;
-/// if (!file.openFromFile("music.ogg", 44100, 2))
-///     /* error */;
+/// sf::OutputSoundFile file("music.ogg", 44100, 2, {sf::SoundChannel::FrontLeft, sf::SoundChannel::FrontRight});
 ///
 /// while (...)
 /// {
@@ -117,6 +142,6 @@ private:
 /// }
 /// \endcode
 ///
-/// \see sf::SoundFileWriter, sf::InputSoundFile
+/// \see `sf::SoundFileWriter`, `sf::InputSoundFile`
 ///
 ////////////////////////////////////////////////////////////

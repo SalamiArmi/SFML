@@ -28,9 +28,12 @@
 #include <SFML/Window/Cursor.hpp>
 #include <SFML/Window/CursorImpl.hpp>
 
+#include <SFML/System/Err.hpp>
+#include <SFML/System/Exception.hpp>
 #include <SFML/System/Vector2.hpp>
 
 #include <memory>
+#include <ostream>
 
 namespace sf
 {
@@ -38,6 +41,25 @@ namespace sf
 ////////////////////////////////////////////////////////////
 Cursor::Cursor() : m_impl(std::make_unique<priv::CursorImpl>())
 {
+}
+
+
+////////////////////////////////////////////////////////////
+Cursor::Cursor(const std::uint8_t* pixels, Vector2u size, Vector2u hotspot) : Cursor()
+{
+    if ((pixels == nullptr) || (size.x == 0) || (size.y == 0))
+        throw sf::Exception("Failed to create cursor from pixels (invalid arguments)");
+
+    if (!m_impl->loadFromPixels(pixels, size, hotspot))
+        throw sf::Exception("Failed to create cursor from pixels");
+}
+
+
+////////////////////////////////////////////////////////////
+Cursor::Cursor(Type type) : Cursor()
+{
+    if (!m_impl->loadFromSystem(type))
+        throw sf::Exception("Failed to create cursor from type");
 }
 
 
@@ -54,19 +76,36 @@ Cursor& Cursor::operator=(Cursor&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
-bool Cursor::loadFromPixels(const std::uint8_t* pixels, Vector2u size, Vector2u hotspot)
+std::optional<Cursor> Cursor::createFromPixels(const std::uint8_t* pixels, Vector2u size, Vector2u hotspot)
 {
     if ((pixels == nullptr) || (size.x == 0) || (size.y == 0))
-        return false;
-    else
-        return m_impl->loadFromPixels(pixels, size, hotspot);
+    {
+        err() << "Failed to create cursor from pixels (invalid arguments)" << std::endl;
+        return std::nullopt;
+    }
+
+    Cursor cursor;
+    if (!cursor.m_impl->loadFromPixels(pixels, size, hotspot))
+    {
+        // Error message generated in called function.
+        return std::nullopt;
+    }
+
+    return cursor;
 }
 
 
 ////////////////////////////////////////////////////////////
-bool Cursor::loadFromSystem(Type type)
+std::optional<Cursor> Cursor::createFromSystem(Type type)
 {
-    return m_impl->loadFromSystem(type);
+    Cursor cursor;
+    if (!cursor.m_impl->loadFromSystem(type))
+    {
+        // Error message generated in called function.
+        return std::nullopt;
+    }
+
+    return cursor;
 }
 
 

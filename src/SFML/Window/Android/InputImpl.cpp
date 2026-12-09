@@ -87,7 +87,7 @@ void setVirtualKeyboardVisible(bool visible)
     const std::lock_guard lock(states.mutex);
 
     // Initializes JNI
-    jint lFlags = 0;
+    const jint lFlags = 0;
 
     JavaVM* lJavaVM = states.activity->vm;
     JNIEnv* lJNIEnv = states.activity->env;
@@ -97,7 +97,7 @@ void setVirtualKeyboardVisible(bool visible)
     lJavaVMAttachArgs.name    = "NativeThread";
     lJavaVMAttachArgs.group   = nullptr;
 
-    jint lResult = lJavaVM->AttachCurrentThread(&lJNIEnv, &lJavaVMAttachArgs);
+    const jint lResult = lJavaVM->AttachCurrentThread(&lJNIEnv, &lJavaVMAttachArgs);
 
     if (lResult == JNI_ERR)
         err() << "Failed to initialize JNI, couldn't switch the keyboard visibility" << std::endl;
@@ -166,7 +166,8 @@ void setVirtualKeyboardVisible(bool visible)
 ////////////////////////////////////////////////////////////
 bool isMouseButtonPressed(Mouse::Button button)
 {
-    ALooper_pollAll(0, nullptr, nullptr, nullptr);
+    while (ALooper_pollOnce(0, nullptr, nullptr, nullptr) >= 0)
+        ;
 
     ActivityStates&       states = getActivity();
     const std::lock_guard lock(states.mutex);
@@ -178,7 +179,8 @@ bool isMouseButtonPressed(Mouse::Button button)
 ////////////////////////////////////////////////////////////
 Vector2i getMousePosition()
 {
-    ALooper_pollAll(0, nullptr, nullptr, nullptr);
+    while (ALooper_pollOnce(0, nullptr, nullptr, nullptr) >= 0)
+        ;
 
     ActivityStates&       states = getActivity();
     const std::lock_guard lock(states.mutex);
@@ -195,14 +197,14 @@ Vector2i getMousePosition(const WindowBase& /* relativeTo */)
 
 
 ////////////////////////////////////////////////////////////
-void setMousePosition(const Vector2i& /* position */)
+void setMousePosition(Vector2i /* position */)
 {
     // Injecting events is impossible on Android
 }
 
 
 ////////////////////////////////////////////////////////////
-void setMousePosition(const Vector2i& position, const WindowBase& /* relativeTo */)
+void setMousePosition(Vector2i position, const WindowBase& /* relativeTo */)
 {
     setMousePosition(position);
 }
@@ -211,7 +213,8 @@ void setMousePosition(const Vector2i& position, const WindowBase& /* relativeTo 
 ////////////////////////////////////////////////////////////
 bool isTouchDown(unsigned int finger)
 {
-    ALooper_pollAll(0, nullptr, nullptr, nullptr);
+    while (ALooper_pollOnce(0, nullptr, nullptr, nullptr) >= 0)
+        ;
 
     ActivityStates&       states = getActivity();
     const std::lock_guard lock(states.mutex);
@@ -223,7 +226,8 @@ bool isTouchDown(unsigned int finger)
 ////////////////////////////////////////////////////////////
 Vector2i getTouchPosition(unsigned int finger)
 {
-    ALooper_pollAll(0, nullptr, nullptr, nullptr);
+    while (ALooper_pollOnce(0, nullptr, nullptr, nullptr) >= 0)
+        ;
 
     ActivityStates&       states = getActivity();
     const std::lock_guard lock(states.mutex);

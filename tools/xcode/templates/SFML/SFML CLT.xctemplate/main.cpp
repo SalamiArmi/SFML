@@ -24,28 +24,16 @@ int main()
     sf::RenderWindow window(sf::VideoMode({800, 600}), "SFML window");
 
     // Set the Icon
-    sf::Image icon;
-    if (!icon.loadFromFile("icon.png"))
-    {
-        return EXIT_FAILURE;
-    }
+    const sf::Image icon("icon.png");
     window.setIcon(icon);
 
     // Load a sprite to display
-    sf::Texture texture;
-    if (!texture.loadFromFile("background.jpg"))
-    {
-        return EXIT_FAILURE;
-    }
-    sf::Sprite sprite(texture);
+    const sf::Texture texture("background.jpg");
+    sf::Sprite        sprite(texture);
 
     // Create a graphical text to display
-    sf::Font font;
-    if (!font.loadFromFile("tuffy.ttf"))
-    {
-        return EXIT_FAILURE;
-    }
-    sf::Text text(font, "Hello SFML", 50);
+    const sf::Font font("tuffy.ttf");
+    sf::Text       text(font, "Hello SFML", 50);
     text.setFillColor(sf::Color::Black);
 
     // Load a music to play
@@ -62,16 +50,17 @@ int main()
     while (window.isOpen())
     {
         // Process events
-        for (sf::Event event; window.pollEvent(event);)
+        while (const auto event = window.pollEvent())
         {
             // Close window: exit
-            if (event.type == sf::Event::Closed)
+            if (event.is<sf::Event::Closed>())
             {
                 window.close();
             }
 
             // Escape pressed: exit
-            if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Key::Escape)
+            if (const auto* keyPressed = event.getIf<sf::Event::KeyPressed>();
+                keyPressed && keyPressed->code == sf::Keyboard::Key::Escape)
             {
                 window.close();
             }

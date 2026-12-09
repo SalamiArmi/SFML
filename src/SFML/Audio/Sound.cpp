@@ -25,7 +25,6 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include <SFML/Audio/AudioDevice.hpp>
 #include <SFML/Audio/MiniaudioUtils.hpp>
 #include <SFML/Audio/Sound.hpp>
 #include <SFML/Audio/SoundBuffer.hpp>
@@ -44,51 +43,17 @@
 
 namespace sf
 {
-struct Sound::Impl
+struct Sound::Impl : priv::MiniaudioUtils::SoundBase
 {
-    Impl()
+    Impl() : SoundBase(vtable, [](void* ptr) { static_cast<Impl*>(ptr)->initialize(); })
     {
-        static constexpr ma_data_source_vtable vtable{read, seek, getFormat, getCursor, getLength, setLooping, 0};
-        priv::MiniaudioUtils::initializeSound(vtable, dataSourceBase, sound, [this] { initialize(); });
-    }
-
-    ~Impl()
-    {
-        ma_sound_uninit(&sound);
-        ma_data_source_uninit(&dataSourceBase);
+        // Initialize sound structure and set default settings
+        initialize();
     }
 
     void initialize()
     {
-        // Initialize the sound
-        auto* engine = priv::AudioDevice::getEngine();
-
-        if (engine == nullptr)
-        {
-            err() << "Failed to initialize sound: No engine available" << std::endl;
-            return;
-        }
-
-        ma_sound_config soundConfig;
-
-        soundConfig                      = ma_sound_config_init();
-        soundConfig.pDataSource          = this;
-        soundConfig.pEndCallbackUserData = this;
-        soundConfig.endCallback          = [](void* userData, ma_sound* soundPtr)
-        {
-            auto& impl  = *static_cast<Impl*>(userData);
-            impl.status = Status::Stopped;
-
-            // Seek back to the start of the sound when it finishes playing
-            if (const ma_result result = ma_sound_seek_to_pcm_frame(soundPtr, 0); result != MA_SUCCESS)
-                err() << "Failed to seek sound to frame 0: " << ma_result_description(result) << std::endl;
-        };
-
-        if (const ma_result result = ma_sound_init_ex(engine, &soundConfig, &sound); result != MA_SUCCESS)
-        {
-            err() << "Failed to initialize sound: " << ma_result_description(result) << std::endl;
-            return;
-        }
+        SoundBase::initialize(onEnd);
 
         // Because we are providing a custom data source, we have to provide the channel map ourselves
         if (buffer && !buffer->getChannelMap().empty())
@@ -108,12 +73,17 @@ struct Sound::Impl
         }
     }
 
-    void reinitialize()
+    static void onEnd(void* userData, ma_sound* soundPtr)
     {
-        priv::MiniaudioUtils::reinitializeSound(sound, [this] { initialize(); });
+        auto& impl  = *static_cast<Impl*>(userData);
+        impl.status = Status::Stopped;
+
+        // Seek back to the start of the sound when it finishes playing
+        if (const ma_result result = ma_sound_seek_to_pcm_frame(soundPtr, 0); result != MA_SUCCESS)
+            err() << "Failed to seek sound to frame 0: " << ma_result_description(result) << std::endl;
     }
 
-    static ma_result read(ma_data_source* dataSource, void* framesOut, ma_uint64 frameCount, ma_uint64* framesRead)
+    static ma_result read(ma_data_source* dataSource, void* framesOut, std::uint64_t frameCount, std::uint64_t* framesRead)
     {
         auto&       impl   = *static_cast<Impl*>(dataSource);
         const auto* buffer = impl.buffer;
@@ -122,7 +92,7 @@ struct Sound::Impl
             return MA_NO_DATA_AVAILABLE;
 
         // Determine how many frames we can read
-        *framesRead = std::min<ma_uint64>(frameCount, (buffer->getSampleCount() - impl.cursor) / buffer->getChannelCount());
+        *framesRead = std::min(frameCount, (buffer->getSampleCount() - impl.cursor) / buffer->getChannelCount());
 
         // Copy the samples to the output
         const auto sampleCount = *framesRead * buffer->getChannelCount();
@@ -140,7 +110,7 @@ struct Sound::Impl
         return MA_SUCCESS;
     }
 
-    static ma_result seek(ma_data_source* dataSource, ma_uint64 frameIndex)
+    static ma_result seek(ma_data_source* dataSource, std::uint64_t frameIndex)
     {
         auto&       impl   = *static_cast<Impl*>(dataSource);
         const auto* buffer = impl.buffer;
@@ -155,8 +125,8 @@ struct Sound::Impl
 
     static ma_result getFormat(ma_data_source* dataSource,
                                ma_format*      format,
-                               ma_uint32*      channels,
-                               ma_uint32*      sampleRate,
+                               std::uint32_t*  channels,
+                               std::uint32_t*  sampleRate,
                                ma_channel*,
                                size_t)
     {
@@ -171,7 +141,7 @@ struct Sound::Impl
         return MA_SUCCESS;
     }
 
-    static ma_result getCursor(ma_data_source* dataSource, ma_uint64* cursor)
+    static ma_result getCursor(ma_data_source* dataSource, std::uint64_t* cursor)
     {
         const auto& impl   = *static_cast<const Impl*>(dataSource);
         const auto* buffer = impl.buffer;
@@ -184,7 +154,7 @@ struct Sound::Impl
         return MA_SUCCESS;
     }
 
-    static ma_result getLength(ma_data_source* dataSource, ma_uint64* length)
+    static ma_result getLength(ma_data_source* dataSource, std::uint64_t* length)
     {
         const auto& impl   = *static_cast<const Impl*>(dataSource);
         const auto* buffer = impl.buffer;
@@ -208,13 +178,10 @@ struct Sound::Impl
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    ma_data_source_base dataSourceBase{}; //!< The struct that makes this object a miniaudio data source (must be first member)
-    std::vector<ma_channel> soundChannelMap; //!< The map of position in sample frame to sound channel (miniaudio channels)
-    ma_sound                sound{};         //!< The sound
-    std::size_t             cursor{};        //!< The current playing position
-    bool                    looping{};       //!< True if we are looping the sound
-    const SoundBuffer*      buffer{};        //!< Sound buffer bound to the source
-    Status                  status{Status::Stopped}; //!< The status
+    static constexpr ma_data_source_vtable vtable{read, seek, getFormat, getCursor, getLength, setLooping, 0};
+    std::size_t                            cursor{};  //!< The current playing position
+    bool                                   looping{}; //!< `true` if we are looping the sound
+    const SoundBuffer*                     buffer{};  //!< Sound buffer bound to the source
 };
 
 
@@ -233,7 +200,7 @@ Sound::Sound(const Sound& copy) : SoundSource(copy), m_impl(std::make_unique<Imp
 
     if (copy.m_impl->buffer)
         setBuffer(*copy.m_impl->buffer);
-    setLoop(copy.getLoop());
+    setLooping(copy.isLooping());
 }
 
 
@@ -310,12 +277,13 @@ void Sound::setBuffer(const SoundBuffer& buffer)
     m_impl->buffer = &buffer;
     m_impl->buffer->attachSound(this);
 
-    m_impl->reinitialize();
+    m_impl->deinitialize();
+    m_impl->initialize();
 }
 
 
 ////////////////////////////////////////////////////////////
-void Sound::setLoop(bool loop)
+void Sound::setLooping(bool loop)
 {
     ma_sound_set_looping(&m_impl->sound, loop ? MA_TRUE : MA_FALSE);
 }
@@ -335,6 +303,14 @@ void Sound::setPlayingOffset(Time timeOffset)
 
 
 ////////////////////////////////////////////////////////////
+void Sound::setEffectProcessor(EffectProcessor effectProcessor)
+{
+    m_impl->effectProcessor = std::move(effectProcessor);
+    m_impl->connectEffect(bool{m_impl->effectProcessor});
+}
+
+
+////////////////////////////////////////////////////////////
 const SoundBuffer& Sound::getBuffer() const
 {
     assert(m_impl && "Sound::getBuffer() Cannot access unset buffer");
@@ -343,7 +319,7 @@ const SoundBuffer& Sound::getBuffer() const
 
 
 ////////////////////////////////////////////////////////////
-bool Sound::getLoop() const
+bool Sound::isLooping() const
 {
     return ma_sound_is_looping(&m_impl->sound) == MA_TRUE;
 }
@@ -390,7 +366,7 @@ Sound& Sound::operator=(const Sound& right)
     // Copy the remaining sound attributes
     if (right.m_impl->buffer)
         setBuffer(*right.m_impl->buffer);
-    setLoop(right.getLoop());
+    setLooping(right.isLooping());
 
     return *this;
 }

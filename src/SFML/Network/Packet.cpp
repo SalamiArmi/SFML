@@ -31,6 +31,9 @@
 #include <SFML/System/String.hpp>
 #include <SFML/System/Utils.hpp>
 
+#include <array>
+
+#include <cassert>
 #include <cstring>
 #include <cwchar>
 
@@ -193,8 +196,8 @@ Packet& Packet::operator>>(std::int64_t& data)
     {
         // Since ntohll is not available everywhere, we have to convert
         // to network byte order (big endian) manually
-        std::byte bytes[sizeof(data)];
-        std::memcpy(bytes, &m_data[m_readPos], sizeof(data));
+        std::array<std::byte, sizeof(data)> bytes{};
+        std::memcpy(bytes.data(), &m_data[m_readPos], bytes.size());
 
         data = toInteger<std::int64_t>(bytes[7], bytes[6], bytes[5], bytes[4], bytes[3], bytes[2], bytes[1], bytes[0]);
 
@@ -212,8 +215,8 @@ Packet& Packet::operator>>(std::uint64_t& data)
     {
         // Since ntohll is not available everywhere, we have to convert
         // to network byte order (big endian) manually
-        std::byte bytes[sizeof(data)];
-        std::memcpy(bytes, &m_data[m_readPos], sizeof(data));
+        std::array<std::byte, sizeof(data)> bytes{};
+        std::memcpy(bytes.data(), &m_data[m_readPos], sizeof(data));
 
         data = toInteger<std::uint64_t>(bytes[7], bytes[6], bytes[5], bytes[4], bytes[3], bytes[2], bytes[1], bytes[0]);
 
@@ -253,6 +256,8 @@ Packet& Packet::operator>>(double& data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator>>(char* data)
 {
+    assert(data && "Packet::operator>> Data must not be null");
+
     // First extract string length
     std::uint32_t length = 0;
     *this >> length;
@@ -295,6 +300,8 @@ Packet& Packet::operator>>(std::string& data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator>>(wchar_t* data)
 {
+    assert(data && "Packet::operator>> Data must not be null");
+
     // First extract string length
     std::uint32_t length = 0;
     *this >> length;
@@ -388,7 +395,7 @@ Packet& Packet::operator<<(std::uint8_t data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator<<(std::int16_t data)
 {
-    auto toWrite = static_cast<std::int16_t>(htons(static_cast<std::uint16_t>(data)));
+    const auto toWrite = static_cast<std::int16_t>(htons(static_cast<std::uint16_t>(data)));
     append(&toWrite, sizeof(toWrite));
     return *this;
 }
@@ -397,7 +404,7 @@ Packet& Packet::operator<<(std::int16_t data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator<<(std::uint16_t data)
 {
-    std::uint16_t toWrite = htons(data);
+    const std::uint16_t toWrite = htons(data);
     append(&toWrite, sizeof(toWrite));
     return *this;
 }
@@ -406,7 +413,7 @@ Packet& Packet::operator<<(std::uint16_t data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator<<(std::int32_t data)
 {
-    auto toWrite = static_cast<std::int32_t>(htonl(static_cast<std::uint32_t>(data)));
+    const auto toWrite = static_cast<std::int32_t>(htonl(static_cast<std::uint32_t>(data)));
     append(&toWrite, sizeof(toWrite));
     return *this;
 }
@@ -415,7 +422,7 @@ Packet& Packet::operator<<(std::int32_t data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator<<(std::uint32_t data)
 {
-    std::uint32_t toWrite = htonl(data);
+    const std::uint32_t toWrite = htonl(data);
     append(&toWrite, sizeof(toWrite));
     return *this;
 }
@@ -427,16 +434,16 @@ Packet& Packet::operator<<(std::int64_t data)
     // Since htonll is not available everywhere, we have to convert
     // to network byte order (big endian) manually
 
-    std::uint8_t toWrite[] = {static_cast<std::uint8_t>((data >> 56) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 48) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 40) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 32) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 24) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 16) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 8) & 0xFF),
-                              static_cast<std::uint8_t>((data)&0xFF)};
+    const std::array toWrite = {static_cast<std::uint8_t>((data >> 56) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 48) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 40) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 32) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 24) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 16) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 8) & 0xFF),
+                                static_cast<std::uint8_t>((data) & 0xFF)};
 
-    append(&toWrite, sizeof(toWrite));
+    append(toWrite.data(), toWrite.size());
     return *this;
 }
 
@@ -447,16 +454,16 @@ Packet& Packet::operator<<(std::uint64_t data)
     // Since htonll is not available everywhere, we have to convert
     // to network byte order (big endian) manually
 
-    std::uint8_t toWrite[] = {static_cast<std::uint8_t>((data >> 56) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 48) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 40) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 32) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 24) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 16) & 0xFF),
-                              static_cast<std::uint8_t>((data >> 8) & 0xFF),
-                              static_cast<std::uint8_t>((data)&0xFF)};
+    const std::array toWrite = {static_cast<std::uint8_t>((data >> 56) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 48) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 40) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 32) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 24) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 16) & 0xFF),
+                                static_cast<std::uint8_t>((data >> 8) & 0xFF),
+                                static_cast<std::uint8_t>((data) & 0xFF)};
 
-    append(&toWrite, sizeof(toWrite));
+    append(toWrite.data(), toWrite.size());
     return *this;
 }
 
@@ -480,6 +487,8 @@ Packet& Packet::operator<<(double data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator<<(const char* data)
 {
+    assert(data && "Packet::operator<< Data must not be null");
+
     // First insert string length
     const auto length = static_cast<std::uint32_t>(std::strlen(data));
     *this << length;
@@ -509,6 +518,8 @@ Packet& Packet::operator<<(const std::string& data)
 ////////////////////////////////////////////////////////////
 Packet& Packet::operator<<(const wchar_t* data)
 {
+    assert(data && "Packet::operator<< Data must not be null");
+
     // First insert string length
     const auto length = static_cast<std::uint32_t>(std::wcslen(data));
     *this << length;

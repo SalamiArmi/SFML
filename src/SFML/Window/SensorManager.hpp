@@ -67,7 +67,7 @@ public:
     ///
     /// \param sensor Sensor to check
     ///
-    /// \return True if the sensor is available, false otherwise
+    /// \return `true` if the sensor is available, `false` otherwise
     ///
     ////////////////////////////////////////////////////////////
     bool isAvailable(Sensor::Type sensor);
@@ -86,10 +86,10 @@ public:
     ///
     /// \param sensor Sensor to check
     ///
-    /// \return True if the sensor is enabled, false otherwise
+    /// \return `true` if the sensor is enabled, `false` otherwise
     ///
     ////////////////////////////////////////////////////////////
-    bool isEnabled(Sensor::Type sensor) const;
+    [[nodiscard]] bool isEnabled(Sensor::Type sensor) const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the current value of a sensor
@@ -99,7 +99,7 @@ public:
     /// \return Current value of the sensor
     ///
     ////////////////////////////////////////////////////////////
-    Vector3f getValue(Sensor::Type sensor) const;
+    [[nodiscard]] Vector3f getValue(Sensor::Type sensor) const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Update the state of all the sensors

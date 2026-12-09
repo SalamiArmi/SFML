@@ -1,6 +1,7 @@
 #include <SFML/Graphics/Image.hpp>
 
 // Other 1st party headers
+#include <SFML/System/Exception.hpp>
 #include <SFML/System/FileInputStream.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -19,19 +20,126 @@ TEST_CASE("[Graphics] sf::Image")
         STATIC_CHECK(std::is_nothrow_move_assignable_v<sf::Image>);
     }
 
-    SECTION("Default constructor")
+    SECTION("Construction")
     {
-        const sf::Image image;
-        CHECK(image.getSize() == sf::Vector2u());
-        CHECK(image.getPixelsPtr() == nullptr);
-    }
-
-    SECTION("Create")
-    {
-        SECTION("create(Vector2)")
+        SECTION("Default constructor")
         {
-            sf::Image image;
-            image.create(sf::Vector2u(10, 10));
+            const sf::Image image;
+            CHECK(image.getSize() == sf::Vector2u());
+            CHECK(image.getPixelsPtr() == nullptr);
+        }
+
+        SECTION("File constructor")
+        {
+            SECTION("Invalid file")
+            {
+                CHECK_THROWS_AS(sf::Image("."), sf::Exception);
+                CHECK_THROWS_AS(sf::Image("this/does/not/exist.jpg"), sf::Exception);
+            }
+
+            SECTION("Successful load")
+            {
+                SECTION("bmp")
+                {
+                    const sf::Image image("Graphics/sfml-logo-big.bmp");
+                    CHECK(image.getPixel({0, 0}) == sf::Color::White);
+                    CHECK(image.getPixel({200, 150}) == sf::Color(144, 208, 62));
+                    CHECK(image.getSize() == sf::Vector2u(1001, 304));
+                    CHECK(image.getPixelsPtr() != nullptr);
+                }
+
+                SECTION("png")
+                {
+                    const sf::Image image("Graphics/sfml-logo-big.png");
+                    CHECK(image.getPixel({0, 0}) == sf::Color(255, 255, 255, 0));
+                    CHECK(image.getPixel({200, 150}) == sf::Color(144, 208, 62));
+                    CHECK(image.getSize() == sf::Vector2u(1001, 304));
+                    CHECK(image.getPixelsPtr() != nullptr);
+                }
+
+                SECTION("jpg")
+                {
+                    const sf::Image image("Graphics/sfml-logo-big.jpg");
+                    CHECK(image.getPixel({0, 0}) == sf::Color::White);
+                    CHECK(image.getPixel({200, 150}) == sf::Color(144, 208, 62));
+                    CHECK(image.getSize() == sf::Vector2u(1001, 304));
+                    CHECK(image.getPixelsPtr() != nullptr);
+                }
+
+                SECTION("gif")
+                {
+                    const sf::Image image("Graphics/sfml-logo-big.gif");
+                    CHECK(image.getPixel({0, 0}) == sf::Color::White);
+                    CHECK(image.getPixel({200, 150}) == sf::Color(146, 210, 62));
+                    CHECK(image.getSize() == sf::Vector2u(1001, 304));
+                    CHECK(image.getPixelsPtr() != nullptr);
+                }
+
+                SECTION("psd")
+                {
+                    const sf::Image image("Graphics/sfml-logo-big.psd");
+                    CHECK(image.getPixel({0, 0}) == sf::Color::White);
+                    CHECK(image.getPixel({200, 150}) == sf::Color(144, 208, 62));
+                    CHECK(image.getSize() == sf::Vector2u(1001, 304));
+                    CHECK(image.getPixelsPtr() != nullptr);
+                }
+            }
+        }
+
+        SECTION("Memory constructor")
+        {
+            SECTION("Invalid pointer")
+            {
+                CHECK_THROWS_AS(sf::Image(nullptr, 1), sf::Exception);
+            }
+
+            SECTION("Invalid size")
+            {
+                const std::byte testByte{0xAB};
+                CHECK_THROWS_AS(sf::Image(&testByte, 0), sf::Exception);
+            }
+
+            SECTION("Failed load")
+            {
+                std::vector<std::uint8_t> memory;
+
+                SECTION("Empty")
+                {
+                    memory.clear();
+                }
+
+                SECTION("Junk data")
+                {
+                    memory = {1, 2, 3, 4};
+                }
+
+                CHECK_THROWS_AS(sf::Image(memory.data(), memory.size()), sf::Exception);
+            }
+
+            SECTION("Successful load")
+            {
+                const auto      memory = sf::Image({24, 24}, sf::Color::Green).saveToMemory("png").value();
+                const sf::Image image(memory.data(), memory.size());
+                CHECK(image.getSize() == sf::Vector2u(24, 24));
+                CHECK(image.getPixelsPtr() != nullptr);
+                CHECK(image.getPixel({0, 0}) == sf::Color::Green);
+                CHECK(image.getPixel({23, 23}) == sf::Color::Green);
+            }
+        }
+
+        SECTION("Stream constructor")
+        {
+            sf::FileInputStream stream("Graphics/sfml-logo-big.png");
+            const sf::Image     image(stream);
+            CHECK(image.getSize() == sf::Vector2u(1001, 304));
+            CHECK(image.getPixelsPtr() != nullptr);
+            CHECK(image.getPixel({0, 0}) == sf::Color(255, 255, 255, 0));
+            CHECK(image.getPixel({200, 150}) == sf::Color(144, 208, 62));
+        }
+
+        SECTION("Vector2 constructor")
+        {
+            const sf::Image image(sf::Vector2u(10, 10));
             CHECK(image.getSize() == sf::Vector2u(10, 10));
             CHECK(image.getPixelsPtr() != nullptr);
 
@@ -44,10 +152,69 @@ TEST_CASE("[Graphics] sf::Image")
             }
         }
 
-        SECTION("create(Vector2, Color)")
+        SECTION("Vector2 and color constructor")
+        {
+            const sf::Image image(sf::Vector2u(10, 10), sf::Color::Red);
+            CHECK(image.getSize() == sf::Vector2u(10, 10));
+            CHECK(image.getPixelsPtr() != nullptr);
+
+            for (std::uint32_t i = 0; i < 10; ++i)
+            {
+                for (std::uint32_t j = 0; j < 10; ++j)
+                {
+                    CHECK(image.getPixel(sf::Vector2u(i, j)) == sf::Color::Red);
+                }
+            }
+        }
+
+        SECTION("Vector2 and std::uint8_t* constructor")
+        {
+            // 10 x 10, with 4 color channels array
+            std::array<std::uint8_t, 400> pixels{};
+            for (std::size_t i = 0; i < pixels.size(); i += 4)
+            {
+                pixels[i]     = 255; // r
+                pixels[i + 1] = 0;   // g
+                pixels[i + 2] = 0;   // b
+                pixels[i + 3] = 255; // a
+            }
+
+            const sf::Image image(sf::Vector2u(10, 10), pixels.data());
+            CHECK(image.getSize() == sf::Vector2u(10, 10));
+            CHECK(image.getPixelsPtr() != nullptr);
+
+            for (std::uint32_t i = 0; i < 10; ++i)
+            {
+                for (std::uint32_t j = 0; j < 10; ++j)
+                {
+                    CHECK(image.getPixel(sf::Vector2u(i, j)) == sf::Color::Red);
+                }
+            }
+        }
+    }
+
+    SECTION("Resize")
+    {
+        SECTION("resize(Vector2)")
         {
             sf::Image image;
-            image.create(sf::Vector2u(10, 10), sf::Color::Red);
+            image.resize(sf::Vector2u(10, 10));
+            CHECK(image.getSize() == sf::Vector2u(10, 10));
+            CHECK(image.getPixelsPtr() != nullptr);
+
+            for (std::uint32_t i = 0; i < 10; ++i)
+            {
+                for (std::uint32_t j = 0; j < 10; ++j)
+                {
+                    CHECK(image.getPixel(sf::Vector2u(i, j)) == sf::Color::Black);
+                }
+            }
+        }
+
+        SECTION("resize(Vector2, Color)")
+        {
+            sf::Image image;
+            image.resize(sf::Vector2u(10, 10), sf::Color::Red);
 
             CHECK(image.getSize() == sf::Vector2u(10, 10));
             CHECK(image.getPixelsPtr() != nullptr);
@@ -61,7 +228,7 @@ TEST_CASE("[Graphics] sf::Image")
             }
         }
 
-        SECTION("create(Vector2, std::uint8_t*)")
+        SECTION("resize(Vector2, std::uint8_t*)")
         {
             // 10 x 10, with 4 colour channels array
             std::array<std::uint8_t, 400> pixels{};
@@ -74,7 +241,7 @@ TEST_CASE("[Graphics] sf::Image")
             }
 
             sf::Image image;
-            image.create(sf::Vector2u(10, 10), pixels.data());
+            image.resize(sf::Vector2u(10, 10), pixels.data());
 
             CHECK(image.getSize() == sf::Vector2u(10, 10));
             CHECK(image.getPixelsPtr() != nullptr);
@@ -181,7 +348,7 @@ TEST_CASE("[Graphics] sf::Image")
             const auto memory = []()
             {
                 sf::Image savedImage;
-                savedImage.create({24, 24}, sf::Color::Green);
+                savedImage.resize({24, 24}, sf::Color::Green);
                 return savedImage.saveToMemory("png").value();
             }();
 
@@ -216,22 +383,13 @@ TEST_CASE("[Graphics] sf::Image")
 
     SECTION("saveToFile()")
     {
-        sf::Image image;
-
-        SECTION("Empty")
-        {
-            CHECK(!image.saveToFile("test.jpg"));
-        }
-
         SECTION("Invalid size")
         {
-            image.create({10, 0}, sf::Color::Magenta);
-            CHECK(!image.saveToFile("test.jpg"));
-            image.create({0, 10}, sf::Color::Magenta);
-            CHECK(!image.saveToFile("test.jpg"));
+            CHECK(!sf::Image({10, 0}, sf::Color::Magenta).saveToFile("test.jpg"));
+            CHECK(!sf::Image({0, 10}, sf::Color::Magenta).saveToFile("test.jpg"));
         }
 
-        image.create({256, 256}, sf::Color::Magenta);
+        const sf::Image image({256, 256}, sf::Color::Magenta);
 
         SECTION("No extension")
         {
@@ -269,8 +427,7 @@ TEST_CASE("[Graphics] sf::Image")
 
             // Cannot test JPEG encoding due to it triggering UB in stbiw__jpg_writeBits
 
-            sf::Image loadedImage;
-            REQUIRE(loadedImage.loadFromFile(filename));
+            const sf::Image loadedImage(filename);
             CHECK(loadedImage.getSize() == sf::Vector2u(256, 256));
             CHECK(loadedImage.getPixelsPtr() != nullptr);
 
@@ -280,22 +437,13 @@ TEST_CASE("[Graphics] sf::Image")
 
     SECTION("saveToMemory()")
     {
-        sf::Image image;
-
-        SECTION("Empty")
-        {
-            CHECK(!image.saveToMemory("test.jpg"));
-        }
-
         SECTION("Invalid size")
         {
-            image.create({10, 0}, sf::Color::Magenta);
-            CHECK(!image.saveToMemory("test.jpg"));
-            image.create({0, 10}, sf::Color::Magenta);
-            CHECK(!image.saveToMemory("test.jpg"));
+            CHECK(!sf::Image({10, 0}, sf::Color::Magenta).saveToMemory("test.jpg"));
+            CHECK(!sf::Image({0, 10}, sf::Color::Magenta).saveToMemory("test.jpg"));
         }
 
-        image.create({16, 16}, sf::Color::Magenta);
+        const sf::Image image({16, 16}, sf::Color::Magenta);
 
         SECTION("No extension")
         {
@@ -359,9 +507,7 @@ TEST_CASE("[Graphics] sf::Image")
 
     SECTION("Set/get pixel")
     {
-        sf::Image image;
-
-        image.create(sf::Vector2u(10, 10), sf::Color::Green);
+        sf::Image image(sf::Vector2u(10, 10), sf::Color::Green);
         CHECK(image.getPixel(sf::Vector2u(2, 2)) == sf::Color::Green);
 
         image.setPixel(sf::Vector2u(2, 2), sf::Color::Blue);
@@ -372,11 +518,8 @@ TEST_CASE("[Graphics] sf::Image")
     {
         SECTION("Copy (Image, Vector2u)")
         {
-            sf::Image image1;
-            image1.create(sf::Vector2u(10, 10), sf::Color::Blue);
-
-            sf::Image image2;
-            image2.create(sf::Vector2u(10, 10));
+            const sf::Image image1(sf::Vector2u(10, 10), sf::Color::Blue);
+            sf::Image       image2(sf::Vector2u(10, 10));
             CHECK(image2.copy(image1, sf::Vector2u(0, 0)));
 
             for (std::uint32_t i = 0; i < 10; ++i)
@@ -390,11 +533,8 @@ TEST_CASE("[Graphics] sf::Image")
 
         SECTION("Copy (Image, Vector2u, IntRect)")
         {
-            sf::Image image1;
-            image1.create(sf::Vector2u(5, 5), sf::Color::Blue);
-
-            sf::Image image2;
-            image2.create(sf::Vector2u(10, 10));
+            const sf::Image image1(sf::Vector2u(5, 5), sf::Color::Blue);
+            sf::Image       image2(sf::Vector2u(10, 10));
             CHECK(image2.copy(image1, sf::Vector2u(0, 0), sf::IntRect(sf::Vector2i(0, 0), sf::Vector2i(5, 5))));
 
             for (std::uint32_t i = 0; i < 10; ++i)
@@ -414,7 +554,7 @@ TEST_CASE("[Graphics] sf::Image")
             const sf::Color dest(255, 0, 0, 255);
             const sf::Color source(5, 255, 78, 232);
 
-            // Create the composited colour for via the alpha composite over operation
+            // Create the composited color for via the alpha composite over operation
             const auto a = static_cast<std::uint8_t>(source.a + (dest.a * (255 - source.a)) / 255);
             const auto r = static_cast<std::uint8_t>(
                 ((source.r * source.a) + ((dest.r * dest.a) * (255 - source.a)) / 255) / a);
@@ -424,11 +564,8 @@ TEST_CASE("[Graphics] sf::Image")
                 ((source.b * source.a) + ((dest.b * dest.a) * (255 - source.a)) / 255) / a);
             const sf::Color composite(r, g, b, a);
 
-            sf::Image image1;
-            image1.create(sf::Vector2u(10, 10), dest);
-
-            sf::Image image2;
-            image2.create(sf::Vector2u(10, 10), source);
+            sf::Image       image1(sf::Vector2u(10, 10), dest);
+            const sf::Image image2(sf::Vector2u(10, 10), source);
             CHECK(image1.copy(image2, sf::Vector2u(0, 0), sf::IntRect(sf::Vector2i(0, 0), sf::Vector2i(10, 10)), true));
 
             for (std::uint32_t i = 0; i < 10; ++i)
@@ -440,31 +577,10 @@ TEST_CASE("[Graphics] sf::Image")
             }
         }
 
-        SECTION("Copy (Empty image)")
-        {
-            const sf::Image image1;
-            sf::Image       image2;
-
-            image2.create(sf::Vector2u(10, 10), sf::Color::Red);
-            CHECK(!image2.copy(image1, sf::Vector2u(0, 0), sf::IntRect(sf::Vector2i(0, 0), sf::Vector2i(9, 9))));
-
-            for (std::uint32_t i = 0; i < 10; ++i)
-            {
-                for (std::uint32_t j = 0; j < 10; ++j)
-                {
-                    CHECK(image2.getPixel(sf::Vector2u(i, j)) == sf::Color::Red);
-                }
-            }
-        }
-
         SECTION("Copy (Out of bounds sourceRect)")
         {
-            sf::Image image1;
-            image1.create(sf::Vector2u(5, 5), sf::Color::Blue);
-
-            sf::Image image2;
-
-            image2.create(sf::Vector2u(10, 10), sf::Color::Red);
+            const sf::Image image1(sf::Vector2u(5, 5), sf::Color::Blue);
+            sf::Image       image2(sf::Vector2u(10, 10), sf::Color::Red);
             CHECK(!image2.copy(image1, sf::Vector2u(0, 0), sf::IntRect(sf::Vector2i(5, 5), sf::Vector2i(9, 9))));
 
             for (std::uint32_t i = 0; i < 10; ++i)
@@ -481,8 +597,7 @@ TEST_CASE("[Graphics] sf::Image")
     {
         SECTION("createMaskFromColor(Color)")
         {
-            sf::Image image;
-            image.create(sf::Vector2u(10, 10), sf::Color::Blue);
+            sf::Image image(sf::Vector2u(10, 10), sf::Color::Blue);
             image.createMaskFromColor(sf::Color::Blue);
 
             for (std::uint32_t i = 0; i < 10; ++i)
@@ -496,8 +611,7 @@ TEST_CASE("[Graphics] sf::Image")
 
         SECTION("createMaskFromColor(Color, std::uint8_t)")
         {
-            sf::Image image;
-            image.create(sf::Vector2u(10, 10), sf::Color::Blue);
+            sf::Image image(sf::Vector2u(10, 10), sf::Color::Blue);
             image.createMaskFromColor(sf::Color::Blue, 100);
 
             for (std::uint32_t i = 0; i < 10; ++i)
@@ -512,8 +626,7 @@ TEST_CASE("[Graphics] sf::Image")
 
     SECTION("Flip horizontally")
     {
-        sf::Image image;
-        image.create(sf::Vector2u(10, 10), sf::Color::Red);
+        sf::Image image(sf::Vector2u(10, 10), sf::Color::Red);
         image.setPixel(sf::Vector2u(0, 0), sf::Color::Green);
         image.flipHorizontally();
 
@@ -522,8 +635,7 @@ TEST_CASE("[Graphics] sf::Image")
 
     SECTION("Flip vertically")
     {
-        sf::Image image;
-        image.create(sf::Vector2u(10, 10), sf::Color::Red);
+        sf::Image image(sf::Vector2u(10, 10), sf::Color::Red);
         image.setPixel(sf::Vector2u(0, 0), sf::Color::Green);
         image.flipVertically();
 

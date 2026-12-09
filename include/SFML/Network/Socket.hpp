@@ -103,9 +103,9 @@ public:
     /// available or not.
     /// By default, all sockets are blocking.
     ///
-    /// \param blocking True to set the socket as blocking, false for non-blocking
+    /// \param blocking `true` to set the socket as blocking, `false` for non-blocking
     ///
-    /// \see isBlocking
+    /// \see `isBlocking`
     ///
     ////////////////////////////////////////////////////////////
     void setBlocking(bool blocking);
@@ -113,12 +113,12 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Tell whether the socket is in blocking or non-blocking mode
     ///
-    /// \return True if the socket is blocking, false otherwise
+    /// \return `true` if the socket is blocking, `false` otherwise
     ///
-    /// \see setBlocking
+    /// \see `setBlocking`
     ///
     ////////////////////////////////////////////////////////////
-    bool isBlocking() const;
+    [[nodiscard]] bool isBlocking() const;
 
 protected:
     ////////////////////////////////////////////////////////////
@@ -139,7 +139,7 @@ protected:
     /// \param type Type of the socket (TCP or UDP)
     ///
     ////////////////////////////////////////////////////////////
-    Socket(Type type);
+    explicit Socket(Type type);
 
     ////////////////////////////////////////////////////////////
     /// \brief Return the internal handle of the socket
@@ -151,7 +151,7 @@ protected:
     /// \return The internal (OS-specific) handle of the socket
     ///
     ////////////////////////////////////////////////////////////
-    SocketHandle getNativeHandle() const;
+    [[nodiscard]] SocketHandle getNativeHandle() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Create the internal representation of the socket
@@ -215,7 +215,7 @@ private:
 /// In non-blocking mode, all the socket functions will
 /// return immediately. If the socket is not ready to complete
 /// the requested operation, the function simply returns
-/// the proper status code (Socket::Status::NotReady).
+/// the proper status code (`Socket::Status::NotReady`).
 ///
 /// The default mode, which is blocking, is the one that is
 /// generally used, in combination with threads or selectors.
@@ -224,6 +224,6 @@ private:
 /// the socket often enough, and cannot afford blocking
 /// this loop.
 ///
-/// \see sf::TcpListener, sf::TcpSocket, sf::UdpSocket
+/// \see `sf::TcpListener`, `sf::TcpSocket`, `sf::UdpSocket`
 ///
 ////////////////////////////////////////////////////////////

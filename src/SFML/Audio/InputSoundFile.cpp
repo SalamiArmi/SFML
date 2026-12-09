@@ -30,14 +30,17 @@
 #include <SFML/Audio/SoundFileReader.hpp>
 
 #include <SFML/System/Err.hpp>
+#include <SFML/System/Exception.hpp>
 #include <SFML/System/FileInputStream.hpp>
 #include <SFML/System/InputStream.hpp>
 #include <SFML/System/MemoryInputStream.hpp>
 #include <SFML/System/Time.hpp>
+#include <SFML/System/Utils.hpp>
 
 #include <ostream>
 #include <utility>
 
+#include <cassert>
 #include <cstdint>
 
 
@@ -65,6 +68,30 @@ void InputSoundFile::StreamDeleter::operator()(InputStream* ptr) const
 
 
 ////////////////////////////////////////////////////////////
+InputSoundFile::InputSoundFile(const std::filesystem::path& filename)
+{
+    if (!openFromFile(filename))
+        throw sf::Exception("Failed to open input sound file");
+}
+
+
+////////////////////////////////////////////////////////////
+InputSoundFile::InputSoundFile(const void* data, std::size_t sizeInBytes)
+{
+    if (!openFromMemory(data, sizeInBytes))
+        throw sf::Exception("Failed to open input sound file from memory");
+}
+
+
+////////////////////////////////////////////////////////////
+InputSoundFile::InputSoundFile(InputStream& stream)
+{
+    if (!openFromStream(stream))
+        throw sf::Exception("Failed to open input sound file from stream");
+}
+
+
+////////////////////////////////////////////////////////////
 bool InputSoundFile::openFromFile(const std::filesystem::path& filename)
 {
     // If the file is already open, first close it
@@ -80,12 +107,22 @@ bool InputSoundFile::openFromFile(const std::filesystem::path& filename)
 
     // Open it
     if (!file->open(filename))
+    {
+        err() << "Failed to open input sound file from file (couldn't open file input stream)\n"
+              << formatDebugPathInfo(filename) << std::endl;
+
         return false;
+    }
 
     // Pass the stream to the reader
     const auto info = reader->open(*file);
     if (!info)
+    {
+        err() << "Failed to open input sound file from file (reader open failure)\n"
+              << formatDebugPathInfo(filename) << std::endl;
+
         return false;
+    }
 
     // Take ownership of successfully opened reader and stream
     m_reader = std::move(reader);
@@ -109,18 +146,21 @@ bool InputSoundFile::openFromMemory(const void* data, std::size_t sizeInBytes)
     // Find a suitable reader for the file type
     auto reader = SoundFileFactory::createReaderFromMemory(data, sizeInBytes);
     if (!reader)
+    {
+        // Error message generated in called function.
         return false;
+    }
 
     // Wrap the memory file into a stream
-    auto memory = std::make_unique<MemoryInputStream>();
-
-    // Open it
-    memory->open(data, sizeInBytes);
+    auto memory = std::make_unique<MemoryInputStream>(data, sizeInBytes);
 
     // Pass the stream to the reader
     const auto info = reader->open(*memory);
     if (!info)
+    {
+        err() << "Failed to open input sound file from memory (reader open failure)" << std::endl;
         return false;
+    }
 
     // Take ownership of successfully opened reader and stream
     m_reader = std::move(reader);
@@ -144,7 +184,10 @@ bool InputSoundFile::openFromStream(InputStream& stream)
     // Find a suitable reader for the file type
     auto reader = SoundFileFactory::createReaderFromStream(stream);
     if (!reader)
+    {
+        // Error message generated in called function.
         return false;
+    }
 
     // Don't forget to reset the stream to its beginning before re-opening it
     if (stream.seek(0) != 0)
@@ -156,7 +199,10 @@ bool InputSoundFile::openFromStream(InputStream& stream)
     // Pass the stream to the reader
     const auto info = reader->open(stream);
     if (!info)
+    {
+        err() << "Failed to open input sound file from stream (reader open failure)" << std::endl;
         return false;
+    }
 
     // Take ownership of reader and store a reference to the stream without taking ownership
     m_reader = std::move(reader);
@@ -233,7 +279,9 @@ std::uint64_t InputSoundFile::getSampleOffset() const
 ////////////////////////////////////////////////////////////
 void InputSoundFile::seek(std::uint64_t sampleOffset)
 {
-    if (m_reader && !m_channelMap.empty())
+    assert(m_reader);
+
+    if (!m_channelMap.empty())
     {
         // The reader handles an overrun gracefully, but we
         // pre-check to keep our known position consistent
@@ -253,8 +301,10 @@ void InputSoundFile::seek(Time timeOffset)
 ////////////////////////////////////////////////////////////
 std::uint64_t InputSoundFile::read(std::int16_t* samples, std::uint64_t maxCount)
 {
+    assert(m_reader);
+
     std::uint64_t readSamples = 0;
-    if (m_reader && samples && maxCount)
+    if (samples && maxCount)
         readSamples = m_reader->read(samples, maxCount);
     m_sampleOffset += readSamples;
     return readSamples;
@@ -265,7 +315,6 @@ std::uint64_t InputSoundFile::read(std::int16_t* samples, std::uint64_t maxCount
 void InputSoundFile::close()
 {
     *this = {};
-    m_channelMap.clear();
 }
 
 } // namespace sf

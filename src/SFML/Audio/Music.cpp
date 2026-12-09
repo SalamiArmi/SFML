@@ -25,9 +25,11 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include <SFML/Audio/InputSoundFile.hpp>
 #include <SFML/Audio/Music.hpp>
 
 #include <SFML/System/Err.hpp>
+#include <SFML/System/Exception.hpp>
 #include <SFML/System/Time.hpp>
 
 #include <algorithm>
@@ -38,11 +40,72 @@
 namespace sf
 {
 ////////////////////////////////////////////////////////////
+struct Music::Impl
+{
+    InputSoundFile            file;     //!< The streamed music file
+    std::vector<std::int16_t> samples;  //!< Temporary buffer of samples
+    std::recursive_mutex      mutex;    //!< Mutex protecting the data
+    Span<std::uint64_t>       loopSpan; //!< Loop Range Specifier
+
+    void initialize()
+    {
+        // Compute the music positions
+        loopSpan.offset = 0;
+        loopSpan.length = file.getSampleCount();
+
+        // Resize the internal buffer so that it can contain 1 second of audio samples
+        samples.resize(file.getSampleRate() * file.getChannelCount());
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+Music::Music() : m_impl(std::make_unique<Impl>())
+{
+}
+
+
+////////////////////////////////////////////////////////////
+Music::Music(const std::filesystem::path& filename) : Music()
+{
+    if (!openFromFile(filename))
+        throw sf::Exception("Failed to open music from file");
+}
+
+
+////////////////////////////////////////////////////////////
+Music::Music(const void* data, std::size_t sizeInBytes) : Music()
+{
+    if (!openFromMemory(data, sizeInBytes))
+        throw sf::Exception("Failed to open music from memory");
+}
+
+
+////////////////////////////////////////////////////////////
+Music::Music(InputStream& stream) : Music()
+{
+    if (!openFromStream(stream))
+        throw sf::Exception("Failed to open music from stream");
+}
+
+
+////////////////////////////////////////////////////////////
 Music::~Music()
 {
     // We must stop before destroying the file
-    stop();
+    if (m_impl != nullptr)
+    {
+        stop();
+    }
 }
+
+
+////////////////////////////////////////////////////////////
+Music::Music(Music&&) noexcept = default;
+
+
+////////////////////////////////////////////////////////////
+Music& Music::operator=(Music&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
@@ -52,11 +115,17 @@ bool Music::openFromFile(const std::filesystem::path& filename)
     stop();
 
     // Open the underlying sound file
-    if (!m_file.openFromFile(filename))
+    if (!m_impl->file.openFromFile(filename))
+    {
+        err() << "Failed to open music from file" << std::endl;
         return false;
+    }
 
     // Perform common initializations
-    initialize();
+    m_impl->initialize();
+
+    // Initialize the stream
+    SoundStream::initialize(m_impl->file.getChannelCount(), m_impl->file.getSampleRate(), m_impl->file.getChannelMap());
 
     return true;
 }
@@ -69,11 +138,17 @@ bool Music::openFromMemory(const void* data, std::size_t sizeInBytes)
     stop();
 
     // Open the underlying sound file
-    if (!m_file.openFromMemory(data, sizeInBytes))
+    if (!m_impl->file.openFromMemory(data, sizeInBytes))
+    {
+        err() << "Failed to open music from memory" << std::endl;
         return false;
+    }
 
     // Perform common initializations
-    initialize();
+    m_impl->initialize();
+
+    // Initialize the stream
+    SoundStream::initialize(m_impl->file.getChannelCount(), m_impl->file.getSampleRate(), m_impl->file.getChannelMap());
 
     return true;
 }
@@ -86,11 +161,17 @@ bool Music::openFromStream(InputStream& stream)
     stop();
 
     // Open the underlying sound file
-    if (!m_file.openFromStream(stream))
+    if (!m_impl->file.openFromStream(stream))
+    {
+        err() << "Failed to open music from stream" << std::endl;
         return false;
+    }
 
     // Perform common initializations
-    initialize();
+    m_impl->initialize();
+
+    // Initialize the stream
+    SoundStream::initialize(m_impl->file.getChannelCount(), m_impl->file.getSampleRate(), m_impl->file.getChannelMap());
 
     return true;
 }
@@ -99,14 +180,14 @@ bool Music::openFromStream(InputStream& stream)
 ////////////////////////////////////////////////////////////
 Time Music::getDuration() const
 {
-    return m_file.getDuration();
+    return m_impl->file.getDuration();
 }
 
 
 ////////////////////////////////////////////////////////////
 Music::TimeSpan Music::getLoopPoints() const
 {
-    return TimeSpan{samplesToTime(m_loopSpan.offset), samplesToTime(m_loopSpan.length)};
+    return TimeSpan{samplesToTime(m_impl->loopSpan.offset), samplesToTime(m_impl->loopSpan.length)};
 }
 
 
@@ -116,7 +197,7 @@ void Music::setLoopPoints(TimeSpan timePoints)
     Span<std::uint64_t> samplePoints{timeToSamples(timePoints.offset), timeToSamples(timePoints.length)};
 
     // Check our state. This averts a divide-by-zero. GetChannelCount() is cheap enough to use often
-    if (getChannelCount() == 0 || m_file.getSampleCount() == 0)
+    if (getChannelCount() == 0 || m_impl->file.getSampleCount() == 0)
     {
         err() << "Music is not in a valid state to assign Loop Points." << std::endl;
         return;
@@ -129,11 +210,12 @@ void Music::setLoopPoints(TimeSpan timePoints)
     samplePoints.length -= (samplePoints.length % getChannelCount());
 
     // Validate
-    if (samplePoints.offset >= m_file.getSampleCount())
+    if (samplePoints.offset >= m_impl->file.getSampleCount())
     {
         err() << "LoopPoints offset val must be in range [0, Duration)." << std::endl;
         return;
     }
+
     if (samplePoints.length == 0)
     {
         err() << "LoopPoints length val must be nonzero." << std::endl;
@@ -141,10 +223,10 @@ void Music::setLoopPoints(TimeSpan timePoints)
     }
 
     // Clamp End Point
-    samplePoints.length = std::min(samplePoints.length, m_file.getSampleCount() - samplePoints.offset);
+    samplePoints.length = std::min(samplePoints.length, m_impl->file.getSampleCount() - samplePoints.offset);
 
     // If this change has no effect, we can return without touching anything
-    if (samplePoints.offset == m_loopSpan.offset && samplePoints.length == m_loopSpan.length)
+    if (samplePoints.offset == m_impl->loopSpan.offset && samplePoints.length == m_impl->loopSpan.length)
         return;
 
     // When we apply this change, we need to "reset" this instance and its buffer
@@ -157,7 +239,7 @@ void Music::setLoopPoints(TimeSpan timePoints)
     stop();
 
     // Set
-    m_loopSpan = samplePoints;
+    m_impl->loopSpan = samplePoints;
 
     // Restore
     if (oldPos != Time::Zero)
@@ -172,34 +254,34 @@ void Music::setLoopPoints(TimeSpan timePoints)
 ////////////////////////////////////////////////////////////
 bool Music::onGetData(SoundStream::Chunk& data)
 {
-    const std::lock_guard lock(m_mutex);
+    const std::lock_guard lock(m_impl->mutex);
 
-    std::size_t         toFill        = m_samples.size();
-    std::uint64_t       currentOffset = m_file.getSampleOffset();
-    const std::uint64_t loopEnd       = m_loopSpan.offset + m_loopSpan.length;
+    std::size_t         toFill        = m_impl->samples.size();
+    std::uint64_t       currentOffset = m_impl->file.getSampleOffset();
+    const std::uint64_t loopEnd       = m_impl->loopSpan.offset + m_impl->loopSpan.length;
 
     // If the loop end is enabled and imminent, request less data.
     // This will trip an "onLoop()" call from the underlying SoundStream,
     // and we can then take action.
-    if (getLoop() && (m_loopSpan.length != 0) && (currentOffset <= loopEnd) && (currentOffset + toFill > loopEnd))
+    if (isLooping() && (m_impl->loopSpan.length != 0) && (currentOffset <= loopEnd) && (currentOffset + toFill > loopEnd))
         toFill = static_cast<std::size_t>(loopEnd - currentOffset);
 
     // Fill the chunk parameters
-    data.samples     = m_samples.data();
-    data.sampleCount = static_cast<std::size_t>(m_file.read(m_samples.data(), toFill));
+    data.samples     = m_impl->samples.data();
+    data.sampleCount = static_cast<std::size_t>(m_impl->file.read(m_impl->samples.data(), toFill));
     currentOffset += data.sampleCount;
 
     // Check if we have stopped obtaining samples or reached either the EOF or the loop end point
-    return (data.sampleCount != 0) && (currentOffset < m_file.getSampleCount()) &&
-           (currentOffset != loopEnd || m_loopSpan.length == 0);
+    return (data.sampleCount != 0) && (currentOffset < m_impl->file.getSampleCount()) &&
+           (currentOffset != loopEnd || m_impl->loopSpan.length == 0);
 }
 
 
 ////////////////////////////////////////////////////////////
 void Music::onSeek(Time timeOffset)
 {
-    const std::lock_guard lock(m_mutex);
-    m_file.seek(timeOffset);
+    const std::lock_guard lock(m_impl->mutex);
+    m_impl->file.seek(timeOffset);
 }
 
 
@@ -207,38 +289,28 @@ void Music::onSeek(Time timeOffset)
 std::optional<std::uint64_t> Music::onLoop()
 {
     // Called by underlying SoundStream so we can determine where to loop.
-    const std::lock_guard lock(m_mutex);
-    const std::uint64_t   currentOffset = m_file.getSampleOffset();
-    if (getLoop() && (m_loopSpan.length != 0) && (currentOffset == m_loopSpan.offset + m_loopSpan.length))
+    const std::lock_guard lock(m_impl->mutex);
+    const std::uint64_t   currentOffset = m_impl->file.getSampleOffset();
+
+    if (isLooping() && (m_impl->loopSpan.length != 0) &&
+        (currentOffset == m_impl->loopSpan.offset + m_impl->loopSpan.length))
     {
         // Looping is enabled, and either we're at the loop end, or we're at the EOF
         // when it's equivalent to the loop end (loop end takes priority). Send us to loop begin
-        m_file.seek(m_loopSpan.offset);
-        return static_cast<std::int64_t>(m_file.getSampleOffset());
+        m_impl->file.seek(m_impl->loopSpan.offset);
+        return m_impl->file.getSampleOffset();
     }
-    else if (getLoop() && (currentOffset >= m_file.getSampleCount()))
+
+    if (isLooping() && (currentOffset >= m_impl->file.getSampleCount()))
     {
         // If we're at the EOF, reset to 0
-        m_file.seek(0);
+        m_impl->file.seek(0);
         return 0;
     }
+
     return std::nullopt;
 }
 
-
-////////////////////////////////////////////////////////////
-void Music::initialize()
-{
-    // Compute the music positions
-    m_loopSpan.offset = 0;
-    m_loopSpan.length = m_file.getSampleCount();
-
-    // Resize the internal buffer so that it can contain 1 second of audio samples
-    m_samples.resize(m_file.getSampleRate() * m_file.getChannelCount());
-
-    // Initialize the stream
-    SoundStream::initialize(m_file.getChannelCount(), m_file.getSampleRate(), m_file.getChannelMap());
-}
 
 ////////////////////////////////////////////////////////////
 std::uint64_t Music::timeToSamples(Time position) const

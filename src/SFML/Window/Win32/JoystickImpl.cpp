@@ -26,6 +26,7 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <SFML/Window/JoystickImpl.hpp>
+#include <SFML/Window/Win32/Utils.hpp>
 
 #include <SFML/System/Clock.hpp>
 #include <SFML/System/Err.hpp>
@@ -33,6 +34,7 @@
 #include <SFML/System/Win32/WindowsHeader.hpp>
 
 #include <algorithm>
+#include <array>
 #include <iomanip>
 #include <ostream>
 #include <regstr.h>
@@ -59,18 +61,18 @@ namespace
 namespace guids
 {
 // NOLINTBEGIN(readability-identifier-naming)
-const GUID IID_IDirectInput8W = {0xbf798031, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};
+constexpr GUID IID_IDirectInput8W = {0xbf798031, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};
 
-const GUID GUID_XAxis  = {0xa36d02e0, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
-const GUID GUID_YAxis  = {0xa36d02e1, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
-const GUID GUID_ZAxis  = {0xa36d02e2, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
-const GUID GUID_RzAxis = {0xa36d02e3, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
-const GUID GUID_Slider = {0xa36d02e4, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_XAxis  = {0xa36d02e0, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_YAxis  = {0xa36d02e1, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_ZAxis  = {0xa36d02e2, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_RzAxis = {0xa36d02e3, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_Slider = {0xa36d02e4, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
 
-const GUID GUID_POV = {0xa36d02f2, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_POV = {0xa36d02f2, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
 
-const GUID GUID_RxAxis = {0xa36d02f4, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
-const GUID GUID_RyAxis = {0xa36d02f5, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_RxAxis = {0xa36d02f4, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+constexpr GUID GUID_RyAxis = {0xa36d02f5, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
 // NOLINTEND(readability-identifier-naming)
 } // namespace guids
 
@@ -110,37 +112,17 @@ struct ConnectionCache
     bool      connected{};
     sf::Clock timer;
 };
-const sf::Time connectionRefreshDelay = sf::milliseconds(500);
 
-ConnectionCache connectionCache[sf::Joystick::Count];
+std::array<ConnectionCache, sf::Joystick::Count> connectionCache{};
 
 // If true, will only update when WM_DEVICECHANGE message is received
 bool lazyUpdates = false;
-
-// Get a system error string from an error code
-std::string getErrorString(DWORD error)
-{
-    PTCHAR buffer = nullptr;
-
-    if (FormatMessage(FORMAT_MESSAGE_MAX_WIDTH_MASK | FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
-                      nullptr,
-                      error,
-                      0,
-                      reinterpret_cast<PTCHAR>(&buffer),
-                      0,
-                      nullptr) == 0)
-        return "Unknown error.";
-
-    const sf::String message = buffer;
-    LocalFree(buffer);
-    return message.toAnsiString();
-}
 
 // Get the joystick's name
 sf::String getDeviceName(unsigned int index, JOYCAPS caps)
 {
     // Give the joystick a default name
-    sf::String joystickDescription = "Unknown Joystick";
+    static const sf::String joystickDescription = "Unknown Joystick";
 
     LONG                     result     = 0;
     HKEY                     rootKey    = nullptr;
@@ -164,7 +146,7 @@ sf::String getDeviceName(unsigned int index, JOYCAPS caps)
         if (result != ERROR_SUCCESS)
         {
             sf::err() << "Unable to open registry for joystick at index " << index << ": "
-                      << getErrorString(static_cast<DWORD>(result)) << std::endl;
+                      << sf::priv::getErrorString(static_cast<DWORD>(result)) << std::endl;
             return joystickDescription;
         }
     }
@@ -176,48 +158,46 @@ sf::String getDeviceName(unsigned int index, JOYCAPS caps)
     subkey += indexString.str();
     subkey += REGSTR_VAL_JOYOEMNAME;
 
-    TCHAR keyData[256];
-    DWORD keyDataSize = sizeof(keyData);
+    std::array<TCHAR, 256> keyData{};
+    DWORD                  keyDataSize = sizeof(keyData);
 
-    result = RegQueryValueEx(currentKey, subkey.c_str(), nullptr, nullptr, reinterpret_cast<LPBYTE>(keyData), &keyDataSize);
+    result = RegQueryValueEx(currentKey, subkey.c_str(), nullptr, nullptr, reinterpret_cast<LPBYTE>(keyData.data()), &keyDataSize);
     RegCloseKey(currentKey);
 
     if (result != ERROR_SUCCESS)
     {
         sf::err() << "Unable to query registry key for joystick at index " << index << ": "
-                  << getErrorString(static_cast<DWORD>(result)) << std::endl;
+                  << sf::priv::getErrorString(static_cast<DWORD>(result)) << std::endl;
         return joystickDescription;
     }
 
     subkey = REGSTR_PATH_JOYOEM;
     subkey += TEXT('\\');
-    subkey.append(keyData, keyDataSize / sizeof(TCHAR));
+    subkey.append(keyData.data(), keyDataSize / sizeof(TCHAR));
 
     result = RegOpenKeyEx(rootKey, subkey.c_str(), 0, KEY_READ, &currentKey);
 
     if (result != ERROR_SUCCESS)
     {
         sf::err() << "Unable to open registry key for joystick at index " << index << ": "
-                  << getErrorString(static_cast<DWORD>(result)) << std::endl;
+                  << sf::priv::getErrorString(static_cast<DWORD>(result)) << std::endl;
         return joystickDescription;
     }
 
     keyDataSize = sizeof(keyData);
 
-    result = RegQueryValueEx(currentKey, REGSTR_VAL_JOYOEMNAME, nullptr, nullptr, reinterpret_cast<LPBYTE>(keyData), &keyDataSize);
+    result = RegQueryValueEx(currentKey, REGSTR_VAL_JOYOEMNAME, nullptr, nullptr, reinterpret_cast<LPBYTE>(keyData.data()), &keyDataSize);
     RegCloseKey(currentKey);
 
     if (result != ERROR_SUCCESS)
     {
         sf::err() << "Unable to query name for joystick at index " << index << ": "
-                  << getErrorString(static_cast<DWORD>(result)) << std::endl;
+                  << sf::priv::getErrorString(static_cast<DWORD>(result)) << std::endl;
         return joystickDescription;
     }
 
-    keyData[255]        = TEXT('\0'); // Ensure null terminator in case the data is too long.
-    joystickDescription = keyData;
-
-    return joystickDescription;
+    keyData.back() = TEXT('\0'); // Ensure null terminator in case the data is too long.
+    return keyData.data();
 }
 } // namespace
 
@@ -251,7 +231,8 @@ bool JoystickImpl::isConnected(unsigned int index)
     if (directInput)
         return isConnectedDInput(index);
 
-    ConnectionCache& cache = connectionCache[index];
+    ConnectionCache&   cache                  = connectionCache[index];
+    constexpr sf::Time connectionRefreshDelay = sf::milliseconds(500);
     if (!lazyUpdates && cache.timer.getElapsedTime() > connectionRefreshDelay)
     {
         JOYINFOEX joyInfo;
@@ -274,7 +255,10 @@ void JoystickImpl::setLazyUpdates(bool status)
 void JoystickImpl::updateConnections()
 {
     if (directInput)
-        return updateConnectionsDInput();
+    {
+        updateConnectionsDInput();
+        return;
+    }
 
     for (unsigned int i = 0; i < Joystick::Count; ++i)
     {
@@ -359,10 +343,8 @@ JoystickState JoystickImpl::update()
         {
             return updateDInputBuffered();
         }
-        else
-        {
-            return updateDInputPolled();
-        }
+
+        return updateDInputPolled();
     }
 
     JoystickState state;
@@ -537,11 +519,8 @@ bool JoystickImpl::openDInput(unsigned int index)
     // Initialize DirectInput members
     m_device = nullptr;
 
-    for (int& axis : m_axes)
-        axis = -1;
-
-    for (int& button : m_buttons)
-        button = -1;
+    m_axes.fill(-1);
+    m_buttons.fill(-1);
 
     m_deviceCaps        = {};
     m_deviceCaps.dwSize = sizeof(DIDEVCAPS);
@@ -611,9 +590,9 @@ bool JoystickImpl::openDInput(unsigned int index)
                 const DWORD povType    = DIDFT_POV | DIDFT_OPTIONAL | DIDFT_ANYINSTANCE;
                 const DWORD buttonType = DIDFT_BUTTON | DIDFT_OPTIONAL | DIDFT_ANYINSTANCE;
 
-                static DIOBJECTDATAFORMAT data[8 * 4 + 4 + sf::Joystick::ButtonCount];
+                static std::array<DIOBJECTDATAFORMAT, 8 * 4 + 4 + sf::Joystick::ButtonCount> data{};
 
-                for (int i = 0; i < 4; ++i)
+                for (std::size_t i = 0; i < 4; ++i)
                 {
                     data[8 * i + 0].pguid = &guids::GUID_XAxis;
                     data[8 * i + 1].pguid = &guids::GUID_YAxis;
@@ -658,13 +637,13 @@ bool JoystickImpl::openDInput(unsigned int index)
                 data[30].dwOfs = FIELD_OFFSET(DIJOYSTATE2, rglFSlider[0]);
                 data[31].dwOfs = FIELD_OFFSET(DIJOYSTATE2, rglFSlider[1]);
 
-                for (int i = 0; i < 8 * 4; ++i)
+                for (std::size_t i = 0; i < 8 * 4; ++i)
                 {
                     data[i].dwType  = axisType;
                     data[i].dwFlags = 0;
                 }
 
-                for (int i = 0; i < 4; ++i)
+                for (std::size_t i = 0; i < 4; ++i)
                 {
                     data[8 * 4 + i].pguid   = &guids::GUID_POV;
                     data[8 * 4 + i].dwOfs   = static_cast<DWORD>(DIJOFS_POV(static_cast<unsigned int>(i)));
@@ -685,7 +664,7 @@ bool JoystickImpl::openDInput(unsigned int index)
                 format.dwFlags    = DIDFT_ABSAXIS;
                 format.dwDataSize = sizeof(DIJOYSTATE2);
                 format.dwNumObjs  = 8 * 4 + 4 + sf::Joystick::ButtonCount;
-                format.rgodf      = data;
+                format.rgodf      = data.data();
 
                 formatInitialized = true;
             }
@@ -894,17 +873,17 @@ JoystickState JoystickImpl::updateDInputBuffered()
     if (!m_device)
         return m_state;
 
-    DIDEVICEOBJECTDATA events[directInputEventBufferSize];
-    DWORD              eventCount = directInputEventBufferSize;
+    std::array<DIDEVICEOBJECTDATA, directInputEventBufferSize> events{};
+    DWORD                                                      eventCount = directInputEventBufferSize;
 
     // Try to get the device data
-    HRESULT result = m_device->GetDeviceData(sizeof(DIDEVICEOBJECTDATA), events, &eventCount, 0);
+    HRESULT result = m_device->GetDeviceData(sizeof(DIDEVICEOBJECTDATA), events.data(), &eventCount, 0);
 
     // If we have not acquired or have lost the device, attempt to (re-)acquire it and get the device data again
     if ((result == DIERR_NOTACQUIRED) || (result == DIERR_INPUTLOST))
     {
         m_device->Acquire();
-        result = m_device->GetDeviceData(sizeof(DIDEVICEOBJECTDATA), events, &eventCount, 0);
+        result = m_device->GetDeviceData(sizeof(DIDEVICEOBJECTDATA), events.data(), &eventCount, 0);
     }
 
     // If we still can't get the device data, assume it has been disconnected
@@ -1101,7 +1080,7 @@ BOOL CALLBACK JoystickImpl::deviceEnumerationCallback(const DIDEVICEINSTANCE* de
 ////////////////////////////////////////////////////////////
 BOOL CALLBACK JoystickImpl::deviceObjectEnumerationCallback(const DIDEVICEOBJECTINSTANCE* deviceObjectInstance, void* userData)
 {
-    sf::priv::JoystickImpl& joystick = *reinterpret_cast<sf::priv::JoystickImpl*>(userData);
+    JoystickImpl& joystick = *reinterpret_cast<JoystickImpl*>(userData);
 
     if (DIDFT_GETTYPE(deviceObjectInstance->dwType) & DIDFT_AXIS)
     {
@@ -1144,7 +1123,7 @@ BOOL CALLBACK JoystickImpl::deviceObjectEnumerationCallback(const DIDEVICEOBJECT
 
         return DIENUM_CONTINUE;
     }
-    else if (DIDFT_GETTYPE(deviceObjectInstance->dwType) & DIDFT_POV)
+    if (DIDFT_GETTYPE(deviceObjectInstance->dwType) & DIDFT_POV)
     {
         // POVs
         if (deviceObjectInstance->guidType == guids::GUID_POV)
@@ -1158,7 +1137,7 @@ BOOL CALLBACK JoystickImpl::deviceObjectEnumerationCallback(const DIDEVICEOBJECT
 
         return DIENUM_CONTINUE;
     }
-    else if (DIDFT_GETTYPE(deviceObjectInstance->dwType) & DIDFT_BUTTON)
+    if (DIDFT_GETTYPE(deviceObjectInstance->dwType) & DIDFT_BUTTON)
     {
         // Buttons
         for (unsigned int i = 0; i < Joystick::ButtonCount; ++i)

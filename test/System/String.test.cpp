@@ -26,11 +26,10 @@ auto select(const std::basic_string<T>& string16, const std::basic_string<T>& st
         return string32;
 }
 
-template <typename CharT>
-auto toHex(const CharT character)
+auto toHex(const char32_t character)
 {
     std::ostringstream stream;
-    stream << "[\\x" << std::uppercase << std::hex << static_cast<std::uint32_t>(character) << ']';
+    stream << "[\\x" << std::uppercase << std::hex << character << ']';
     return stream.str();
 }
 } // namespace
@@ -79,8 +78,8 @@ TEST_CASE("[System] sf::U8StringCharTraits")
 
     SECTION("assign(char_type*, std::size_t, char_type)")
     {
-        sf::U8StringCharTraits::char_type s[] = {'a', 'b', 'c', '\0'};
-        CHECK(sf::U8StringCharTraits::assign(s, 2, 'd') == &s[0]);
+        std::array<sf::U8StringCharTraits::char_type, 4> s = {'a', 'b', 'c', '\0'};
+        CHECK(sf::U8StringCharTraits::assign(s.data(), 2, 'd') == s.data());
         CHECK(s[0] == 'd');
         CHECK(s[1] == 'd');
         CHECK(s[2] == 'c');
@@ -104,9 +103,9 @@ TEST_CASE("[System] sf::U8StringCharTraits")
 
     SECTION("move()")
     {
-        sf::U8StringCharTraits::char_type       s1[] = {'a', 'b', 'c', '\0'};
-        const sf::U8StringCharTraits::char_type s2[] = {'d', 'e', 'f', '\0'};
-        CHECK(sf::U8StringCharTraits::move(s1, s2, std::size(s2)) == s1);
+        std::array<sf::U8StringCharTraits::char_type, 4>       s1 = {'a', 'b', 'c', '\0'};
+        const std::array<sf::U8StringCharTraits::char_type, 4> s2 = {'d', 'e', 'f', '\0'};
+        CHECK(sf::U8StringCharTraits::move(s1.data(), s2.data(), s2.size()) == s1.data());
         CHECK(s1[0] == 'd');
         CHECK(s1[1] == 'e');
         CHECK(s1[2] == 'f');
@@ -117,9 +116,9 @@ TEST_CASE("[System] sf::U8StringCharTraits")
 
     SECTION("copy()")
     {
-        sf::U8StringCharTraits::char_type       s1[] = {'a', 'b', 'c', '\0'};
-        const sf::U8StringCharTraits::char_type s2[] = {'d', 'e', 'f', '\0'};
-        CHECK(sf::U8StringCharTraits::copy(s1, s2, std::size(s2)) == s1);
+        std::array<sf::U8StringCharTraits::char_type, 4>       s1 = {'a', 'b', 'c', '\0'};
+        const std::array<sf::U8StringCharTraits::char_type, 4> s2 = {'d', 'e', 'f', '\0'};
+        CHECK(sf::U8StringCharTraits::copy(s1.data(), s2.data(), s2.size()) == s1.data());
         CHECK(s1[0] == 'd');
         CHECK(s1[1] == 'e');
         CHECK(s1[2] == 'f');
@@ -130,27 +129,27 @@ TEST_CASE("[System] sf::U8StringCharTraits")
 
     SECTION("compare()")
     {
-        const sf::U8StringCharTraits::char_type s1[] = {'a', 'b', 'c', '\0'};
-        const sf::U8StringCharTraits::char_type s2[] = {'a', 'b', 'c', '\0'};
-        const sf::U8StringCharTraits::char_type s3[] = {'d', 'e', 'f', '\0'};
-        CHECK(sf::U8StringCharTraits::compare(s1, s2, std::size(s1)) == 0);
-        CHECK(sf::U8StringCharTraits::compare(s1, s3, std::size(s1)) < 0);
-        CHECK(sf::U8StringCharTraits::compare(s3, s1, std::size(s3)) > 0);
+        const std::array<sf::U8StringCharTraits::char_type, 4> s1 = {'a', 'b', 'c', '\0'};
+        const std::array<sf::U8StringCharTraits::char_type, 4> s2 = {'a', 'b', 'c', '\0'};
+        const std::array<sf::U8StringCharTraits::char_type, 4> s3 = {'d', 'e', 'f', '\0'};
+        CHECK(sf::U8StringCharTraits::compare(s1.data(), s2.data(), s1.size()) == 0);
+        CHECK(sf::U8StringCharTraits::compare(s1.data(), s3.data(), s1.size()) < 0);
+        CHECK(sf::U8StringCharTraits::compare(s3.data(), s1.data(), s3.size()) > 0);
     }
 
     SECTION("length()")
     {
-        const sf::U8StringCharTraits::char_type s1[] = {'a', '\0'};
-        const sf::U8StringCharTraits::char_type s2[] = {'a', 'b', 'c', 'd', 'e', '\0'};
-        CHECK(sf::U8StringCharTraits::length(s1) == 1);
-        CHECK(sf::U8StringCharTraits::length(s2) == 5);
+        const std::array<sf::U8StringCharTraits::char_type, 2> s1 = {'a', '\0'};
+        const std::array<sf::U8StringCharTraits::char_type, 6> s2 = {'a', 'b', 'c', 'd', 'e', '\0'};
+        CHECK(sf::U8StringCharTraits::length(s1.data()) == 1);
+        CHECK(sf::U8StringCharTraits::length(s2.data()) == 5);
     }
 
     SECTION("find()")
     {
-        const sf::U8StringCharTraits::char_type s[] = {'a', 'b', 'c', 'd', 'e'};
-        CHECK(*sf::U8StringCharTraits::find(s, std::size(s), 'a') == 'a');
-        CHECK(sf::U8StringCharTraits::find(s, std::size(s), 'f') == nullptr);
+        const std::array<sf::U8StringCharTraits::char_type, 5> s = {'a', 'b', 'c', 'd', 'e'};
+        CHECK(*sf::U8StringCharTraits::find(s.data(), s.size(), 'a') == 'a');
+        CHECK(sf::U8StringCharTraits::find(s.data(), s.size(), 'f') == nullptr);
     }
 
     SECTION("to_char_type()")
@@ -201,6 +200,8 @@ TEST_CASE("[System] sf::String")
 
     SECTION("Type traits")
     {
+        STATIC_CHECK(!std::is_constructible_v<sf::String, std::nullptr_t>);
+        STATIC_CHECK(!std::is_constructible_v<sf::String, std::nullptr_t, const std::locale&>);
         STATIC_CHECK(std::is_copy_constructible_v<sf::String>);
         STATIC_CHECK(std::is_copy_assignable_v<sf::String>);
         STATIC_CHECK(std::is_nothrow_move_constructible_v<sf::String>);
@@ -241,17 +242,35 @@ TEST_CASE("[System] sf::String")
 
         SECTION("ANSI C string constructor")
         {
-            const sf::String string = "def";
-            CHECK(std::string(string) == "def"s);
-            CHECK(std::wstring(string) == L"def"s);
-            CHECK(string.toAnsiString() == "def"s);
-            CHECK(string.toWideString() == L"def"s);
-            CHECK(string.toUtf8() == sf::U8String{'d', 'e', 'f'});
-            CHECK(string.toUtf16() == u"def"s);
-            CHECK(string.toUtf32() == U"def"s);
-            CHECK(string.getSize() == 3);
-            CHECK(!string.isEmpty());
-            CHECK(string.getData() != nullptr);
+            SECTION("Nullptr")
+            {
+                const sf::String string = static_cast<char*>(nullptr);
+                CHECK(std::string(string).empty());
+                CHECK(std::wstring(string).empty());
+                CHECK(string.toAnsiString().empty());
+                CHECK(string.toWideString().empty());
+                CHECK(string.toUtf8().empty());
+                CHECK(string.toUtf16().empty());
+                CHECK(string.toUtf32().empty());
+                CHECK(string.getSize() == 0);
+                CHECK(string.isEmpty());
+                CHECK(string.getData() != nullptr);
+            }
+
+            SECTION("Non-empty string")
+            {
+                const sf::String string = "def";
+                CHECK(std::string(string) == "def"s);
+                CHECK(std::wstring(string) == L"def"s);
+                CHECK(string.toAnsiString() == "def"s);
+                CHECK(string.toWideString() == L"def"s);
+                CHECK(string.toUtf8() == sf::U8String{'d', 'e', 'f'});
+                CHECK(string.toUtf16() == u"def"s);
+                CHECK(string.toUtf32() == U"def"s);
+                CHECK(string.getSize() == 3);
+                CHECK(!string.isEmpty());
+                CHECK(string.getData() != nullptr);
+            }
         }
 
         SECTION("ANSI string constructor")
@@ -286,17 +305,35 @@ TEST_CASE("[System] sf::String")
 
         SECTION("Wide C string constructor")
         {
-            const sf::String string = L"j\xFAl";
-            CHECK(std::string(string) == select("j\xFAl"s, "j\0l"s));
-            CHECK(std::wstring(string) == L"j\xFAl"s);
-            CHECK(string.toAnsiString() == select("j\xFAl"s, "j\0l"s));
-            CHECK(string.toWideString() == L"j\xFAl"s);
-            CHECK(string.toUtf8() == sf::U8String{'j', 0xC3, 0xBA, 'l'});
-            CHECK(string.toUtf16() == u"j\xFAl"s);
-            CHECK(string.toUtf32() == U"j\xFAl"s);
-            CHECK(string.getSize() == 3);
-            CHECK(!string.isEmpty());
-            CHECK(string.getData() != nullptr);
+            SECTION("Nullptr")
+            {
+                const sf::String string = static_cast<wchar_t*>(nullptr);
+                CHECK(std::string(string).empty());
+                CHECK(std::wstring(string).empty());
+                CHECK(string.toAnsiString().empty());
+                CHECK(string.toWideString().empty());
+                CHECK(string.toUtf8().empty());
+                CHECK(string.toUtf16().empty());
+                CHECK(string.toUtf32().empty());
+                CHECK(string.getSize() == 0);
+                CHECK(string.isEmpty());
+                CHECK(string.getData() != nullptr);
+            }
+
+            SECTION("Non-empty string")
+            {
+                const sf::String string = L"j\xFAl";
+                CHECK(std::string(string) == select("j\xFAl"s, "j\0l"s));
+                CHECK(std::wstring(string) == L"j\xFAl"s);
+                CHECK(string.toAnsiString() == select("j\xFAl"s, "j\0l"s));
+                CHECK(string.toWideString() == L"j\xFAl"s);
+                CHECK(string.toUtf8() == sf::U8String{'j', 0xC3, 0xBA, 'l'});
+                CHECK(string.toUtf16() == u"j\xFAl"s);
+                CHECK(string.toUtf32() == U"j\xFAl"s);
+                CHECK(string.getSize() == 3);
+                CHECK(!string.isEmpty());
+                CHECK(string.getData() != nullptr);
+            }
         }
 
         SECTION("Wide string constructor")
@@ -331,17 +368,35 @@ TEST_CASE("[System] sf::String")
 
         SECTION("UTF-32 C string constructor")
         {
-            const sf::String string = U"\U0010ABCDrs";
-            CHECK(std::string(string) == "\0rs"s);
-            CHECK(std::wstring(string) == select(L"rs"s, L"\U0010ABCDrs"s));
-            CHECK(string.toAnsiString() == "\0rs"s);
-            CHECK(string.toWideString() == select(L"rs"s, L"\U0010ABCDrs"s));
-            CHECK(string.toUtf8() == sf::U8String{0xF4, 0x8A, 0xAF, 0x8D, 'r', 's'});
-            CHECK(string.toUtf16() == u"\U0010ABCDrs"s);
-            CHECK(string.toUtf32() == U"\U0010ABCDrs"s);
-            CHECK(string.getSize() == 3);
-            CHECK(!string.isEmpty());
-            CHECK(string.getData() != nullptr);
+            SECTION("Nullptr")
+            {
+                const sf::String string = static_cast<char32_t*>(nullptr);
+                CHECK(std::string(string).empty());
+                CHECK(std::wstring(string).empty());
+                CHECK(string.toAnsiString().empty());
+                CHECK(string.toWideString().empty());
+                CHECK(string.toUtf8().empty());
+                CHECK(string.toUtf16().empty());
+                CHECK(string.toUtf32().empty());
+                CHECK(string.getSize() == 0);
+                CHECK(string.isEmpty());
+                CHECK(string.getData() != nullptr);
+            }
+
+            SECTION("Non-empty string")
+            {
+                const sf::String string = U"\U0010ABCDrs";
+                CHECK(std::string(string) == "\0rs"s);
+                CHECK(std::wstring(string) == select(L"rs"s, L"\U0010ABCDrs"s));
+                CHECK(string.toAnsiString() == "\0rs"s);
+                CHECK(string.toWideString() == select(L"rs"s, L"\U0010ABCDrs"s));
+                CHECK(string.toUtf8() == sf::U8String{0xF4, 0x8A, 0xAF, 0x8D, 'r', 's'});
+                CHECK(string.toUtf16() == u"\U0010ABCDrs"s);
+                CHECK(string.toUtf32() == U"\U0010ABCDrs"s);
+                CHECK(string.getSize() == 3);
+                CHECK(!string.isEmpty());
+                CHECK(string.getData() != nullptr);
+            }
         }
 
         SECTION("UTF-32 string constructor")
@@ -390,8 +445,8 @@ TEST_CASE("[System] sf::String")
 
     SECTION("fromUtf16()")
     {
-        constexpr std::array<std::uint16_t, 4> characters{0xF1, 'x', 'y', 'z'};
-        const sf::String                       string = sf::String::fromUtf16(characters.begin(), characters.end());
+        constexpr std::array<char16_t, 4> characters{0xF1, 'x', 'y', 'z'};
+        const sf::String                  string = sf::String::fromUtf16(characters.begin(), characters.end());
         CHECK(std::string(string) == select("\xF1xyz"s, "\0xyz"s));
         CHECK(std::wstring(string) == L"\xF1xyz"s);
         CHECK(string.toAnsiString() == select("\xF1xyz"s, "\0xyz"s));
@@ -406,8 +461,8 @@ TEST_CASE("[System] sf::String")
 
     SECTION("fromUtf32()")
     {
-        constexpr std::array<std::uint32_t, 4> characters{'w', 0x104321, 'y', 'z'};
-        const sf::String                       string = sf::String::fromUtf32(characters.begin(), characters.end());
+        constexpr std::array<char32_t, 4> characters{'w', 0x104321, 'y', 'z'};
+        const sf::String                  string = sf::String::fromUtf32(characters.begin(), characters.end());
         CHECK(std::string(string) == "w\0yz"s);
         CHECK(std::wstring(string) == select(L"wyz"s, L"w\U00104321yz"s));
         CHECK(string.toAnsiString() == "w\0yz"s);

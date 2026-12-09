@@ -99,11 +99,8 @@ bool SensorImpl::open(Sensor::Type sensor)
     if (!m_sensor)
         return false;
 
-    // Get the minimum delay allowed between events
-    Time minimumDelay = microseconds(ASensor_getMinDelay(m_sensor));
-
     // Set the event rate (not to consume too much battery)
-    ASensorEventQueue_setEventRate(sensorEventQueue, m_sensor, static_cast<std::int32_t>(minimumDelay.asMicroseconds()));
+    ASensorEventQueue_setEventRate(sensorEventQueue, m_sensor, ASensor_getMinDelay(m_sensor));
 
     // Save the type of the sensor
     m_type = sensor;
@@ -123,7 +120,8 @@ void SensorImpl::close()
 Vector3f SensorImpl::update() const
 {
     // Update our sensor data list
-    ALooper_pollAll(0, nullptr, nullptr, nullptr);
+    while (ALooper_pollOnce(0, nullptr, nullptr, nullptr) >= 0)
+        ;
 
     return sensorData[m_type];
 }
@@ -143,7 +141,7 @@ void SensorImpl::setEnabled(bool enabled)
 const ASensor* SensorImpl::getDefaultSensor(Sensor::Type sensor)
 {
     // Find the Android sensor type
-    static EnumArray<Sensor::Type, int, Sensor::Count> types =
+    static constexpr EnumArray<Sensor::Type, int, Sensor::Count> types =
         {ASENSOR_TYPE_ACCELEROMETER,
          ASENSOR_TYPE_GYROSCOPE,
          ASENSOR_TYPE_MAGNETIC_FIELD,
@@ -151,7 +149,7 @@ const ASensor* SensorImpl::getDefaultSensor(Sensor::Type sensor)
          ASENSOR_TYPE_LINEAR_ACCELERATION,
          ASENSOR_TYPE_ORIENTATION};
 
-    int type = types[sensor];
+    const int type = types[sensor];
 
     // Retrieve the default sensor matching this type
     return ASensorManager_getDefaultSensor(sensorManager, type);

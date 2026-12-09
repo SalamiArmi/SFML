@@ -35,24 +35,11 @@
 #include <SFML/Window/WindowHandle.hpp>
 #include <SFML/Window/WindowImpl.hpp>
 
-#include <SFML/System/Err.hpp>
-
 #include <algorithm>
 #include <limits>
-#include <ostream>
-#include <vector>
 
 #include <cassert>
-
-
-namespace
-{
-// A nested named namespace is used here to allow unity builds of SFML.
-namespace WindowsBaseImpl
-{
-const sf::WindowBase* fullscreenWindow = nullptr;
-} // namespace WindowsBaseImpl
-} // namespace
+#include <cstdlib>
 
 
 namespace sf
@@ -71,7 +58,7 @@ WindowBase::WindowBase(VideoMode mode, const String& title, std::uint32_t style,
 ////////////////////////////////////////////////////////////
 WindowBase::WindowBase(VideoMode mode, const String& title, State state)
 {
-    WindowBase::create(mode, title, sf::Style::Default, state);
+    WindowBase::create(mode, title, Style::Default, state);
 }
 
 
@@ -83,19 +70,32 @@ WindowBase::WindowBase(WindowHandle handle)
 
 
 ////////////////////////////////////////////////////////////
-WindowBase::~WindowBase()
-{
-    WindowBase::close();
-}
+WindowBase::~WindowBase() = default;
+
+
+////////////////////////////////////////////////////////////
+WindowBase::WindowBase(WindowBase&&) noexcept = default;
+
+
+////////////////////////////////////////////////////////////
+WindowBase& WindowBase::operator=(WindowBase&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
 void WindowBase::create(VideoMode mode, const String& title, std::uint32_t style, State state)
 {
-    WindowBase::create(mode, style, state);
-
     // Recreate the window implementation
-    m_impl = priv::WindowImpl::create(mode, title, style, state, ContextSettings(0, 0, 0, 0, 0, 0xFFFFFFFF, false));
+    m_impl = priv::WindowImpl::create(mode,
+                                      title,
+                                      style,
+                                      state,
+                                      ContextSettings{/* depthBits */ 0,
+                                                      /* stencilBits */ 0,
+                                                      /* antiAliasingLevel */ 0,
+                                                      /* majorVersion */ 0,
+                                                      /* minorVersion */ 0,
+                                                      /* attributeFlags */ 0xFFFFFFFF,
+                                                      /* sRgbCapable */ false});
 
     // Perform common initializations
     initialize();
@@ -103,9 +103,16 @@ void WindowBase::create(VideoMode mode, const String& title, std::uint32_t style
 
 
 ////////////////////////////////////////////////////////////
+void WindowBase::create(VideoMode mode, const String& title, State state)
+{
+    create(mode, title, Style::Default, state);
+}
+
+
+////////////////////////////////////////////////////////////
 void WindowBase::create(WindowHandle handle)
 {
-    // Destroy the previous window implementation
+    // Ensure the open window is closed first
     close();
 
     // Recreate the window implementation
@@ -121,10 +128,6 @@ void WindowBase::close()
 {
     // Delete the window implementation
     m_impl.reset();
-
-    // Update the fullscreen window
-    if (this == getFullscreenWindow())
-        setFullscreenWindow(nullptr);
 }
 
 
@@ -136,32 +139,36 @@ bool WindowBase::isOpen() const
 
 
 ////////////////////////////////////////////////////////////
-bool WindowBase::pollEvent(Event& event)
+std::optional<Event> WindowBase::pollEvent()
 {
-    if (m_impl && m_impl->popEvent(event, false))
-    {
-        filterEvent(event);
-        return true;
-    }
-    else
-    {
-        return false;
-    }
+    std::optional<sf::Event> event; // Use a single local variable for NRVO
+
+    if (m_impl == nullptr)
+        return event; // Empty optional
+
+    event = m_impl->pollEvent();
+
+    if (event.has_value())
+        filterEvent(*event);
+
+    return event;
 }
 
 
 ////////////////////////////////////////////////////////////
-bool WindowBase::waitEvent(Event& event)
+std::optional<Event> WindowBase::waitEvent(Time timeout)
 {
-    if (m_impl && m_impl->popEvent(event, true))
-    {
-        filterEvent(event);
-        return true;
-    }
-    else
-    {
-        return false;
-    }
+    std::optional<sf::Event> event; // Use a single local variable for NRVO
+
+    if (m_impl == nullptr)
+        return event; // Empty optional
+
+    event = m_impl->waitEvent(timeout);
+
+    if (event.has_value())
+        filterEvent(*event);
+
+    return event;
 }
 
 
@@ -173,7 +180,7 @@ Vector2i WindowBase::getPosition() const
 
 
 ////////////////////////////////////////////////////////////
-void WindowBase::setPosition(const Vector2i& position)
+void WindowBase::setPosition(Vector2i position)
 {
     if (m_impl)
         m_impl->setPosition(position);
@@ -188,7 +195,7 @@ Vector2u WindowBase::getSize() const
 
 
 ////////////////////////////////////////////////////////////
-void WindowBase::setSize(const Vector2u& size)
+void WindowBase::setSize(Vector2u size)
 {
     if (m_impl)
     {
@@ -220,7 +227,7 @@ void WindowBase::setMinimumSize(const std::optional<Vector2u>& minimumSize)
 {
     if (m_impl)
     {
-        [[maybe_unused]] const auto validateMinimumSize = [this, minimumSize]()
+        [[maybe_unused]] const auto validateMinimumSize = [this, minimumSize]
         {
             if (!minimumSize.has_value() || !m_impl->getMaximumSize().has_value())
                 return true;
@@ -239,13 +246,13 @@ void WindowBase::setMaximumSize(const std::optional<Vector2u>& maximumSize)
 {
     if (m_impl)
     {
-        [[maybe_unused]] const auto validateMaxiumSize = [this, maximumSize]()
+        [[maybe_unused]] const auto validateMaximumSize = [this, maximumSize]
         {
             if (!maximumSize.has_value() || !m_impl->getMinimumSize().has_value())
                 return true;
             return maximumSize->x >= m_impl->getMinimumSize()->x && maximumSize->y >= m_impl->getMinimumSize()->y;
         };
-        assert(validateMaxiumSize() && "Maximum size cannot be smaller than the minimum size along either axis");
+        assert(validateMaximumSize() && "Maximum size cannot be smaller than the minimum size along either axis");
 
         m_impl->setMaximumSize(maximumSize);
         setSize(getSize());
@@ -262,7 +269,7 @@ void WindowBase::setTitle(const String& title)
 
 
 ////////////////////////////////////////////////////////////
-void WindowBase::setIcon(const Vector2u& size, const std::uint8_t* pixels)
+void WindowBase::setIcon(Vector2u size, const std::uint8_t* pixels)
 {
     if (m_impl)
         m_impl->setIcon(size, pixels);
@@ -361,58 +368,13 @@ void WindowBase::onResize()
 
 
 ////////////////////////////////////////////////////////////
-void WindowBase::create(VideoMode mode, std::uint32_t& style, State& state)
-{
-    // Destroy the previous window implementation
-    close();
-
-    // Fullscreen style requires some tests
-    if (state == State::Fullscreen)
-    {
-        // Make sure there's not already a fullscreen window (only one is allowed)
-        if (getFullscreenWindow())
-        {
-            err() << "Creating two fullscreen windows is not allowed, switching to windowed mode" << std::endl;
-            state = State::Windowed;
-        }
-        else
-        {
-            // Make sure that the chosen video mode is compatible
-            if (!mode.isValid())
-            {
-                err() << "The requested video mode is not available, switching to a valid mode" << std::endl;
-                assert(!VideoMode::getFullscreenModes().empty() && "No video modes available");
-                mode = VideoMode::getFullscreenModes()[0];
-                err() << "  VideoMode: { size: { " << mode.size.x << ", " << mode.size.y
-                      << " }, bitsPerPixel: " << mode.bitsPerPixel << " }" << std::endl;
-            }
-
-            // Update the fullscreen window
-            setFullscreenWindow(this);
-        }
-    }
-
-// Check validity of style according to the underlying platform
-#if defined(SFML_SYSTEM_IOS) || defined(SFML_SYSTEM_ANDROID)
-    if (state == State::Fullscreen)
-        style &= ~static_cast<std::uint32_t>(Style::Titlebar);
-    else
-        style |= Style::Titlebar;
-#else
-    if ((style & Style::Close) || (style & Style::Resize))
-        style |= Style::Titlebar;
-#endif
-}
-
-
-////////////////////////////////////////////////////////////
 void WindowBase::filterEvent(const Event& event)
 {
     // Notify resize events to the derived class
-    if (event.type == Event::Resized)
+    if (const auto* resized = event.getIf<Event::Resized>())
     {
         // Cache the new size
-        m_size = {event.size.width, event.size.height};
+        m_size = resized->size;
 
         // Notify the derived class
         onResize();
@@ -433,20 +395,6 @@ void WindowBase::initialize()
 
     // Notify the derived class
     onCreate();
-}
-
-
-////////////////////////////////////////////////////////////
-const WindowBase* WindowBase::getFullscreenWindow()
-{
-    return WindowsBaseImpl::fullscreenWindow;
-}
-
-
-////////////////////////////////////////////////////////////
-void WindowBase::setFullscreenWindow(const WindowBase* window)
-{
-    WindowsBaseImpl::fullscreenWindow = window;
 }
 
 } // namespace sf

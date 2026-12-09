@@ -110,7 +110,7 @@ public:
     /// \param size new width and height
     ///
     ////////////////////////////////////////////////////////////
-    void windowResized(const Vector2u& size);
+    void windowResized(Vector2u size);
 
     ////////////////////////////////////////////////////////////
     /// \brief Window Lost Focus Event - called by the cocoa window object
@@ -118,7 +118,7 @@ public:
     /// Send the event to SFML WindowImpl class.
     ///
     ////////////////////////////////////////////////////////////
-    void windowLostFocus();
+    void windowFocusLost();
 
     ////////////////////////////////////////////////////////////
     /// \brief Window Get Focus Event - called by the cocoa window object
@@ -126,55 +126,51 @@ public:
     /// Send the event to SFML WindowImpl class.
     ///
     ////////////////////////////////////////////////////////////
-    void windowGainedFocus();
+    void windowFocusGained();
 
     ////////////////////////////////////////////////////////////
     /// \brief Mouse Down Event - called by the cocoa view object
     ///
     /// Send the event to SFML WindowImpl class.
     ///
-    /// \param button active button
-    /// \param x mouse x position
-    /// \param y mouse y position
+    /// \param button   active button
+    /// \param position mouse x and y position
     ///
     ////////////////////////////////////////////////////////////
-    void mouseDownAt(Mouse::Button button, int x, int y);
+    void mouseDownAt(Mouse::Button button, Vector2i position);
 
     ////////////////////////////////////////////////////////////
     /// \brief Mouse Up Event - called by the cocoa view object
     ///
     /// Send the event to SFML WindowImpl class.
     ///
-    /// \param button active button
-    /// \param x mouse x position
-    /// \param y mouse y position
+    /// \param button   active button
+    /// \param position mouse x and y position
     ///
     ////////////////////////////////////////////////////////////
-    void mouseUpAt(Mouse::Button button, int x, int y);
+    void mouseUpAt(Mouse::Button button, Vector2i position);
 
     ////////////////////////////////////////////////////////////
     /// \brief Mouse Moved Event - called by the cocoa view object
     ///
     /// Send the event to SFML WindowImpl class.
     ///
-    /// \param x mouse x position
-    /// \param y mouse y position
+    /// \param position mouse x and y position
     ///
     ////////////////////////////////////////////////////////////
-    void mouseMovedAt(int x, int y);
+    void mouseMovedAt(Vector2i position);
 
     ////////////////////////////////////////////////////////////
     /// \brief Mouse Wheel Scrolled Event - called by the cocoa view object
     ///
     /// Send the event to SFML WindowImpl class.
     ///
-    /// \param deltaX horizontal scrolling delta
-    /// \param deltaY vertical scrolling delta
-    /// \param x mouse x position
-    /// \param y mouse y position
+    /// \param deltaX   horizontal scrolling delta
+    /// \param deltaY   vertical scrolling delta
+    /// \param position mouse x and y position
     ///
     ////////////////////////////////////////////////////////////
-    void mouseWheelScrolledAt(float deltaX, float deltaY, int x, int y);
+    void mouseWheelScrolledAt(float deltaX, float deltaY, Vector2i position);
 
     ////////////////////////////////////////////////////////////
     /// \brief Mouse In Event - called by the cocoa view object
@@ -197,20 +193,20 @@ public:
     ///
     /// Send the event to SFML WindowImpl class.
     ///
-    /// \param key active key
+    /// \param event active key
     ///
     ////////////////////////////////////////////////////////////
-    void keyDown(Event::KeyEvent key);
+    void keyDown(Event::KeyPressed event);
 
     ////////////////////////////////////////////////////////////
     /// \brief Key Up Event - called by the cocoa view object
     ///
     /// Send the event to SFML WindowImpl class.
     ///
-    /// \param key active key
+    /// \param event active key
     ///
     ////////////////////////////////////////////////////////////
-    void keyUp(Event::KeyEvent key);
+    void keyUp(Event::KeyReleased event);
 
     ////////////////////////////////////////////////////////////
     /// \brief Text Entred Event - called by the cocoa view object
@@ -247,7 +243,7 @@ public:
     /// \return Handle of the window
     ///
     ////////////////////////////////////////////////////////////
-    WindowHandle getNativeHandle() const override;
+    [[nodiscard]] WindowHandle getNativeHandle() const override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the position of the window
@@ -255,7 +251,7 @@ public:
     /// \return Position of the window, in pixels
     ///
     ////////////////////////////////////////////////////////////
-    Vector2i getPosition() const override;
+    [[nodiscard]] Vector2i getPosition() const override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Change the position of the window on screen
@@ -263,7 +259,7 @@ public:
     /// \param position New position of the window, in pixels
     ///
     ////////////////////////////////////////////////////////////
-    void setPosition(const Vector2i& position) override;
+    void setPosition(Vector2i position) override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the client size of the window
@@ -271,7 +267,7 @@ public:
     /// \return Size of the window, in pixels
     ///
     ////////////////////////////////////////////////////////////
-    Vector2u getSize() const override;
+    [[nodiscard]] Vector2u getSize() const override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Change the size of the rendering region of the window
@@ -279,12 +275,12 @@ public:
     /// \param size New size, in pixels
     ///
     ////////////////////////////////////////////////////////////
-    void setSize(const Vector2u& size) override;
+    void setSize(Vector2u size) override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the minimum window rendering region size
     ///
-    /// Pass std::nullopt to unset the minimum size
+    /// Pass `std::nullopt` to unset the minimum size
     ///
     /// \param minimumSize New minimum size, in pixels
     ///
@@ -294,7 +290,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Set the maximum window rendering region size
     ///
-    /// Pass std::nullopt to unset the maximum size
+    /// Pass `std::nullopt` to unset the maximum size
     ///
     /// \param maximumSize New maximum size, in pixels
     ///
@@ -316,12 +312,12 @@ public:
     /// \param pixels Pointer to the pixels in memory, format must be RGBA 32 bits
     ///
     ////////////////////////////////////////////////////////////
-    void setIcon(const Vector2u& size, const std::uint8_t* pixels) override;
+    void setIcon(Vector2u size, const std::uint8_t* pixels) override;
 
     ////////////////////////////////////////////////////////////
     /// \brief Show or hide the window
     ///
-    /// \param visible True to show, false to hide
+    /// \param visible `true` to show, `false` to hide
     ///
     ////////////////////////////////////////////////////////////
     void setVisible(bool visible) override;
@@ -329,7 +325,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Show or hide the mouse cursor
     ///
-    /// \param visible True to show, false to hide
+    /// \param visible `true` to show, `false` to hide
     ///
     ////////////////////////////////////////////////////////////
     void setMouseCursorVisible(bool visible) override;
@@ -337,7 +333,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Grab or release the mouse cursor
     ///
-    /// \param grabbed True to grab, false to release
+    /// \param grabbed `true` to grab, `false` to release
     ///
     ////////////////////////////////////////////////////////////
     void setMouseCursorGrabbed(bool grabbed) override;
@@ -353,7 +349,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Enable or disable automatic key-repeat
     ///
-    /// \param enabled True to enable, false to disable
+    /// \param enabled `true` to enable, `false` to disable
     ///
     ////////////////////////////////////////////////////////////
     void setKeyRepeatEnabled(bool enabled) override;
@@ -368,10 +364,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Check whether the window has the input focus
     ///
-    /// \return True if window has focus, false otherwise
+    /// \return `true` if window has focus, `false` otherwise
     ///
     ////////////////////////////////////////////////////////////
-    bool hasFocus() const override;
+    [[nodiscard]] bool hasFocus() const override;
 
 protected:
     ////////////////////////////////////////////////////////////

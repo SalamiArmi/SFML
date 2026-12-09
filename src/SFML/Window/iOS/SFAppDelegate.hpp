@@ -51,7 +51,7 @@
 ////////////////////////////////////////////////////////////
 /// \brief Show or hide the virtual keyboard
 ///
-/// \param visible True to show, false to hide
+/// \param visible `true` to show, `false` to hide
 ///
 ////////////////////////////////////////////////////////////
 - (void)setVirtualKeyboardVisible:(bool)visible;
@@ -99,7 +99,7 @@
 /// \param character The typed character
 ///
 ////////////////////////////////////////////////////////////
-- (void)notifyCharacter:(std::uint32_t)character;
+- (void)notifyCharacter:(char32_t)character;
 
 ////////////////////////////////////////////////////////////
 /// \brief Tells if the dimensions of the current window must be flipped when switching to a given orientation

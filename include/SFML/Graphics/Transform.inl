@@ -35,10 +35,6 @@
 namespace sf
 {
 ////////////////////////////////////////////////////////////
-constexpr Transform::Transform() = default;
-
-
-////////////////////////////////////////////////////////////
 // clang-format off
 constexpr Transform::Transform(float a00, float a01, float a02,
                                float a10, float a11, float a12,
@@ -55,7 +51,7 @@ constexpr Transform::Transform(float a00, float a01, float a02,
 ////////////////////////////////////////////////////////////
 constexpr const float* Transform::getMatrix() const
 {
-    return m_matrix;
+    return m_matrix.data();
 }
 
 
@@ -85,15 +81,13 @@ constexpr Transform Transform::getInverse() const
                 (m_matrix[5]  * m_matrix[0] - m_matrix[1] * m_matrix[4])  / det};
         // clang-format on
     }
-    else
-    {
-        return Identity;
-    }
+
+    return Identity;
 }
 
 
 ////////////////////////////////////////////////////////////
-constexpr Vector2f Transform::transformPoint(const Vector2f& point) const
+constexpr Vector2f Transform::transformPoint(Vector2f point) const
 {
     return {m_matrix[0] * point.x + m_matrix[4] * point.y + m_matrix[12],
             m_matrix[1] * point.x + m_matrix[5] * point.y + m_matrix[13]};
@@ -104,37 +98,35 @@ constexpr Vector2f Transform::transformPoint(const Vector2f& point) const
 constexpr FloatRect Transform::transformRect(const FloatRect& rectangle) const
 {
     // Transform the 4 corners of the rectangle
-    const std::array points = {transformPoint({rectangle.left, rectangle.top}),
-                               transformPoint({rectangle.left, rectangle.top + rectangle.height}),
-                               transformPoint({rectangle.left + rectangle.width, rectangle.top}),
-                               transformPoint({rectangle.left + rectangle.width, rectangle.top + rectangle.height})};
+    const std::array points = {transformPoint(rectangle.position),
+                               transformPoint(rectangle.position + Vector2f(0.f, rectangle.size.y)),
+                               transformPoint(rectangle.position + Vector2f(rectangle.size.x, 0.f)),
+                               transformPoint(rectangle.position + rectangle.size)};
 
     // Compute the bounding rectangle of the transformed points
-    float left   = points[0].x;
-    float top    = points[0].y;
-    float right  = points[0].x;
-    float bottom = points[0].y;
+    Vector2f pmin = points[0];
+    Vector2f pmax = points[0];
 
     for (std::size_t i = 1; i < points.size(); ++i)
     {
         // clang-format off
-        if      (points[i].x < left)   left   = points[i].x;
-        else if (points[i].x > right)  right  = points[i].x;
+        if      (points[i].x < pmin.x) pmin.x = points[i].x;
+        else if (points[i].x > pmax.x) pmax.x = points[i].x;
 
-        if      (points[i].y < top)    top    = points[i].y;
-        else if (points[i].y > bottom) bottom = points[i].y;
+        if      (points[i].y < pmin.y) pmin.y = points[i].y;
+        else if (points[i].y > pmax.y) pmax.y = points[i].y;
         // clang-format on
     }
 
-    return {{left, top}, {right - left, bottom - top}};
+    return {pmin, pmax - pmin};
 }
 
 
 ////////////////////////////////////////////////////////////
 constexpr Transform& Transform::combine(const Transform& transform)
 {
-    const float* a = m_matrix;
-    const float* b = transform.m_matrix;
+    const auto& a = m_matrix;
+    const auto& b = transform.m_matrix;
 
     // clang-format off
     *this = Transform(a[0] * b[0]  + a[4] * b[1]  + a[12] * b[3],
@@ -153,7 +145,7 @@ constexpr Transform& Transform::combine(const Transform& transform)
 
 
 ////////////////////////////////////////////////////////////
-constexpr Transform& Transform::translate(const Vector2f& offset)
+constexpr Transform& Transform::translate(Vector2f offset)
 {
     // clang-format off
     const Transform translation(1, 0, offset.x,
@@ -166,7 +158,7 @@ constexpr Transform& Transform::translate(const Vector2f& offset)
 
 
 ////////////////////////////////////////////////////////////
-constexpr Transform& Transform::scale(const Vector2f& factors)
+constexpr Transform& Transform::scale(Vector2f factors)
 {
     // clang-format off
     const Transform scaling(factors.x, 0,         0,
@@ -179,7 +171,7 @@ constexpr Transform& Transform::scale(const Vector2f& factors)
 
 
 ////////////////////////////////////////////////////////////
-constexpr Transform& Transform::scale(const Vector2f& factors, const Vector2f& center)
+constexpr Transform& Transform::scale(Vector2f factors, Vector2f center)
 {
     // clang-format off
     const Transform scaling(factors.x, 0,         center.x * (1 - factors.x),
@@ -206,7 +198,7 @@ constexpr Transform& operator*=(Transform& left, const Transform& right)
 
 
 ////////////////////////////////////////////////////////////
-constexpr Vector2f operator*(const Transform& left, const Vector2f& right)
+constexpr Vector2f operator*(const Transform& left, Vector2f right)
 {
     return left.transformPoint(right);
 }

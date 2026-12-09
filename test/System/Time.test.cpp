@@ -15,6 +15,7 @@ TEST_CASE("[System] sf::Time")
         STATIC_CHECK(std::is_copy_assignable_v<sf::Time>);
         STATIC_CHECK(std::is_nothrow_move_constructible_v<sf::Time>);
         STATIC_CHECK(std::is_nothrow_move_assignable_v<sf::Time>);
+        STATIC_CHECK(std::is_trivially_copyable_v<sf::Time>);
     }
 
     SECTION("Construction")
@@ -243,7 +244,7 @@ TEST_CASE("[System] sf::Time")
         SECTION("operator*=")
         {
             sf::Time time = sf::milliseconds(1'000);
-            time *= static_cast<std::int64_t>(10);
+            time *= std::int64_t{10};
             CHECK(time == sf::milliseconds(10'000));
             time *= 0.1f;
             CHECK(time.asMilliseconds() == 1'000);
@@ -262,7 +263,7 @@ TEST_CASE("[System] sf::Time")
         SECTION("operator/=")
         {
             sf::Time time = sf::milliseconds(1'000);
-            time /= static_cast<std::int64_t>(2);
+            time /= std::int64_t{2};
             CHECK(time == sf::milliseconds(500));
             time /= 0.5f;
             CHECK(time.asMilliseconds() == 1'000);

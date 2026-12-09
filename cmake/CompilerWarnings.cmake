@@ -4,7 +4,7 @@
 
 # Helper function to enable compiler warnings for a specific target
 function(set_target_warnings target)
-    option(SFML_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" FALSE)
+    option(SFML_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
     if(SFML_COMPILER_MSVC)
         target_compile_options(${target} PRIVATE
@@ -35,6 +35,7 @@ function(set_target_warnings target)
             /wd4068 # disable warnings about unknown pragmas (e.g. #pragma GCC)
             /wd4505 # disable warnings about unused functions that might be platform-specific
             /wd4800 # disable warnings regarding implicit conversions to bool
+            /wd4275 # disable warnings about exporting non DLL-interface classes
         )
     endif()
 

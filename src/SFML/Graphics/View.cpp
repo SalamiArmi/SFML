@@ -34,28 +34,28 @@
 namespace sf
 {
 ////////////////////////////////////////////////////////////
-View::View(const FloatRect& rectangle)
-{
-    reset(rectangle);
-}
-
-
-////////////////////////////////////////////////////////////
-View::View(const Vector2f& center, const Vector2f& size) : m_center(center), m_size(size)
+View::View(const FloatRect& rectangle) : m_center(rectangle.getCenter()), m_size(rectangle.size)
 {
 }
 
 
 ////////////////////////////////////////////////////////////
-void View::setCenter(const Vector2f& center)
+View::View(Vector2f center, Vector2f size) : m_center(center), m_size(size)
+{
+}
+
+
+////////////////////////////////////////////////////////////
+void View::setCenter(Vector2f center)
 {
     m_center              = center;
     m_transformUpdated    = false;
     m_invTransformUpdated = false;
 }
 
+
 ////////////////////////////////////////////////////////////
-void View::setSize(const Vector2f& size)
+void View::setSize(Vector2f size)
 {
     m_size = size;
 
@@ -84,38 +84,26 @@ void View::setViewport(const FloatRect& viewport)
 ////////////////////////////////////////////////////////////
 void View::setScissor(const FloatRect& scissor)
 {
-    assert(scissor.left >= 0.0f && scissor.left <= 1.0f && "scissor.left must lie within [0, 1]");
-    assert(scissor.top >= 0.0f && scissor.top <= 1.0f && "scissor.top must lie within [0, 1]");
-    assert(scissor.width >= 0.0f && "scissor.width must lie within [0, 1]");
-    assert(scissor.height >= 0.0f && "scissor.height must lie within [0, 1]");
-    assert(scissor.left + scissor.width <= 1.0f && "scissor.left + scissor.width must lie within [0, 1]");
-    assert(scissor.top + scissor.height <= 1.0f && "scissor.top + scissor.height must lie within [0, 1]");
+    assert(scissor.position.x >= 0.0f && scissor.position.x <= 1.0f && "scissor.position.x must lie within [0, 1]");
+    assert(scissor.position.y >= 0.0f && scissor.position.y <= 1.0f && "scissor.position.y must lie within [0, 1]");
+    assert(scissor.size.x >= 0.0f && "scissor.size.x must lie within [0, 1]");
+    assert(scissor.size.y >= 0.0f && "scissor.size.y must lie within [0, 1]");
+    assert(scissor.position.x + scissor.size.x <= 1.0f && "scissor.position.x + scissor.size.x must lie within [0, 1]");
+    assert(scissor.position.y + scissor.size.y <= 1.0f && "scissor.position.y + scissor.size.y must lie within [0, 1]");
 
     m_scissor = scissor;
 }
 
 
 ////////////////////////////////////////////////////////////
-void View::reset(const FloatRect& rectangle)
-{
-    m_center   = rectangle.getCenter();
-    m_size     = rectangle.getSize();
-    m_rotation = Angle::Zero;
-
-    m_transformUpdated    = false;
-    m_invTransformUpdated = false;
-}
-
-
-////////////////////////////////////////////////////////////
-const Vector2f& View::getCenter() const
+Vector2f View::getCenter() const
 {
     return m_center;
 }
 
 
 ////////////////////////////////////////////////////////////
-const Vector2f& View::getSize() const
+Vector2f View::getSize() const
 {
     return m_size;
 }
@@ -143,7 +131,7 @@ const FloatRect& View::getScissor() const
 
 
 ////////////////////////////////////////////////////////////
-void View::move(const Vector2f& offset)
+void View::move(Vector2f offset)
 {
     setCenter(m_center + offset);
 }

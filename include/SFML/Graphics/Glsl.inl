@@ -30,6 +30,8 @@
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/Glsl.hpp> // NOLINT(misc-header-include-cycle)
 
+#include <array>
+
 #include <cstddef>
 
 
@@ -41,7 +43,7 @@ class Transform;
 namespace sf::priv
 {
 ////////////////////////////////////////////////////////////
-/// \brief Helper functions to copy sf::Transform to sf::Glsl::Mat3/4
+/// \brief Helper functions to copy `sf::Transform` to `sf::Glsl::Mat3/4`
 ///
 ////////////////////////////////////////////////////////////
 void SFML_GRAPHICS_API copyMatrix(const Transform& source, Matrix<3, 3>& dest);
@@ -50,7 +52,7 @@ void SFML_GRAPHICS_API copyMatrix(const Transform& source, Matrix<4, 4>& dest);
 ////////////////////////////////////////////////////////////
 /// \brief Copy array-based matrix with given number of elements
 ///
-/// Indirection to std::copy() to avoid inclusion of
+/// Indirection to `std::copy()` to avoid inclusion of
 /// <algorithm> and MSVC's annoying 4996 warning in header
 ///
 ////////////////////////////////////////////////////////////
@@ -74,7 +76,7 @@ struct Matrix
     ////////////////////////////////////////////////////////////
     explicit Matrix(const float* pointer)
     {
-        copyMatrix(pointer, Columns * Rows, array);
+        copyMatrix(pointer, Columns * Rows, array.data());
     }
 
     ////////////////////////////////////////////////////////////
@@ -91,7 +93,7 @@ struct Matrix
         copyMatrix(transform, *this);
     }
 
-    float array[Columns * Rows]{}; //!< Array holding matrix data
+    std::array<float, Columns * Rows> array{}; //!< Array holding matrix data
 };
 
 ////////////////////////////////////////////////////////////
@@ -128,18 +130,13 @@ struct Vector4
 #endif
 
     ////////////////////////////////////////////////////////////
-    /// \brief Conversion constructor
-    ///
-    /// \param other 4D vector of different type
+    /// \brief Converts the vector to another type of vector
     ///
     ////////////////////////////////////////////////////////////
     template <typename U>
-    constexpr explicit Vector4(const Vector4<U>& other) :
-    x(static_cast<T>(other.x)),
-    y(static_cast<T>(other.y)),
-    z(static_cast<T>(other.z)),
-    w(static_cast<T>(other.w))
+    constexpr explicit operator Vector4<U>() const
     {
+        return Vector4<U>(static_cast<U>(x), static_cast<U>(y), static_cast<U>(z), static_cast<U>(w));
     }
 
     ////////////////////////////////////////////////////////////
@@ -151,7 +148,7 @@ struct Vector4
     /// \param color Color instance
     ///
     ////////////////////////////////////////////////////////////
-    constexpr Vector4(const Color& color);
+    constexpr Vector4(Color color);
 
     T x{}; //!< 1st component (X) of the 4D vector
     T y{}; //!< 2nd component (Y) of the 4D vector
@@ -162,7 +159,7 @@ struct Vector4
 
 ////////////////////////////////////////////////////////////
 template <>
-constexpr Vector4<float>::Vector4(const Color& color) :
+constexpr Vector4<float>::Vector4(Color color) :
 x(color.r / 255.f),
 y(color.g / 255.f),
 z(color.b / 255.f),
@@ -173,7 +170,7 @@ w(color.a / 255.f)
 
 ////////////////////////////////////////////////////////////
 template <>
-constexpr Vector4<int>::Vector4(const Color& color) : x(color.r), y(color.g), z(color.b), w(color.a)
+constexpr Vector4<int>::Vector4(Color color) : x(color.r), y(color.g), z(color.b), w(color.a)
 {
 }
 

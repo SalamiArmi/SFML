@@ -81,7 +81,7 @@ void setVirtualKeyboardVisible(bool visible);
 ///
 /// \param button Button to check
 ///
-/// \return True if the button is pressed, false otherwise
+/// \return `true` if the button is pressed, `false` otherwise
 ///
 ////////////////////////////////////////////////////////////
 bool isMouseButtonPressed(Mouse::Button button);
@@ -121,7 +121,7 @@ Vector2i getMousePosition(const WindowBase& relativeTo);
 /// \param position New position of the mouse
 ///
 ////////////////////////////////////////////////////////////
-void setMousePosition(const Vector2i& position);
+void setMousePosition(Vector2i position);
 
 ////////////////////////////////////////////////////////////
 /// \brief Set the current position of the mouse in window coordinates
@@ -134,14 +134,14 @@ void setMousePosition(const Vector2i& position);
 /// \param relativeTo Reference window
 ///
 ////////////////////////////////////////////////////////////
-void setMousePosition(const Vector2i& position, const WindowBase& relativeTo);
+void setMousePosition(Vector2i position, const WindowBase& relativeTo);
 
 ////////////////////////////////////////////////////////////
 /// \brief Check if a touch event is currently down
 ///
 /// \param finger Finger index
 ///
-/// \return True if \a finger is currently touching the screen, false otherwise
+/// \return `true` if \a finger is currently touching the screen, `false` otherwise
 ///
 ////////////////////////////////////////////////////////////
 bool isTouchDown(unsigned int finger);

@@ -56,6 +56,7 @@
 #include <SFML/System/InputStream.hpp>
 
 #include <algorithm>
+#include <array>
 #include <ostream>
 
 #include <cassert>
@@ -68,14 +69,14 @@ namespace
 std::size_t readCallback(void* ptr, std::size_t size, void* data)
 {
     auto* stream = static_cast<sf::InputStream*>(data);
-    return static_cast<std::size_t>(stream->read(ptr, static_cast<std::int64_t>(size)));
+    return stream->read(ptr, size).value_or(-1);
 }
 
 int seekCallback(std::uint64_t offset, void* data)
 {
-    auto*              stream   = static_cast<sf::InputStream*>(data);
-    const std::int64_t position = stream->seek(static_cast<std::int64_t>(offset));
-    return position < 0 ? -1 : 0;
+    auto*               stream   = static_cast<sf::InputStream*>(data);
+    const std::optional position = stream->seek(static_cast<std::size_t>(offset));
+    return position ? 0 : -1;
 }
 
 bool hasValidId3Tag(const std::uint8_t* header)
@@ -90,15 +91,15 @@ namespace sf::priv
 ////////////////////////////////////////////////////////////
 bool SoundFileReaderMp3::check(InputStream& stream)
 {
-    std::uint8_t header[10];
+    std::array<std::uint8_t, 10> header{};
 
-    if (static_cast<std::size_t>(stream.read(header, static_cast<std::int64_t>(sizeof(header)))) < sizeof(header))
+    if (stream.read(header.data(), header.size()) != header.size())
         return false;
 
-    if (hasValidId3Tag(header))
+    if (hasValidId3Tag(header.data()))
         return true;
 
-    if (hdr_valid(header))
+    if (hdr_valid(header.data()))
         return true;
 
     return false;
@@ -142,16 +143,16 @@ std::optional<SoundFileReader::Info> SoundFileReaderMp3::open(InputStream& strea
     switch (info.channelCount)
     {
         case 0:
-            sf::err() << "No channels in MP3 file" << std::endl;
+            err() << "No channels in MP3 file" << std::endl;
             break;
         case 1:
-            info.channelMap = {sf::SoundChannel::Mono};
+            info.channelMap = {SoundChannel::Mono};
             break;
         case 2:
-            info.channelMap = {sf::SoundChannel::SideLeft, sf::SoundChannel::SideRight};
+            info.channelMap = {SoundChannel::SideLeft, SoundChannel::SideRight};
             break;
         default:
-            sf::err() << "MP3 files with more than 2 channels not supported" << std::endl;
+            err() << "MP3 files with more than 2 channels not supported" << std::endl;
             assert(false);
             break;
     }
@@ -173,7 +174,7 @@ void SoundFileReaderMp3::seek(std::uint64_t sampleOffset)
 std::uint64_t SoundFileReaderMp3::read(std::int16_t* samples, std::uint64_t maxCount)
 {
     std::uint64_t toRead = std::min(maxCount, m_numSamples - m_position);
-    toRead = static_cast<std::uint64_t>(mp3dec_ex_read(&m_decoder, samples, static_cast<std::size_t>(toRead)));
+    toRead               = std::uint64_t{mp3dec_ex_read(&m_decoder, samples, static_cast<std::size_t>(toRead))};
     m_position += toRead;
     return toRead;
 }

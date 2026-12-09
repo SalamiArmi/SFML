@@ -11,7 +11,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
-#include <optional>
 #include <type_traits>
 
 #include <cstdint>
@@ -112,35 +111,27 @@ TEST_CASE("[Audio] sf::SoundFileFactory")
     {
         sf::FileInputStream stream;
 
-        SECTION("Invalid stream")
+        SECTION("flac")
         {
-            CHECK(!sf::SoundFileFactory::createReaderFromStream(stream));
+            REQUIRE(stream.open("Audio/ding.flac"));
         }
 
-        SECTION("Valid file")
+        SECTION("mp3")
         {
-            SECTION("flac")
-            {
-                REQUIRE(stream.open("Audio/ding.flac"));
-            }
-
-            SECTION("mp3")
-            {
-                REQUIRE(stream.open("Audio/ding.mp3"));
-            }
-
-            SECTION("ogg")
-            {
-                REQUIRE(stream.open("Audio/doodle_pop.ogg"));
-            }
-
-            SECTION("wav")
-            {
-                REQUIRE(stream.open("Audio/killdeer.wav"));
-            }
-
-            CHECK(sf::SoundFileFactory::createReaderFromStream(stream));
+            REQUIRE(stream.open("Audio/ding.mp3"));
         }
+
+        SECTION("ogg")
+        {
+            REQUIRE(stream.open("Audio/doodle_pop.ogg"));
+        }
+
+        SECTION("wav")
+        {
+            REQUIRE(stream.open("Audio/killdeer.wav"));
+        }
+
+        CHECK(sf::SoundFileFactory::createReaderFromStream(stream));
     }
 
     SECTION("createWriterFromFilename()")

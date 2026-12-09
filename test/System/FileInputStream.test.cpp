@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -28,7 +29,7 @@ class TemporaryFile
 {
 public:
     // Create a temporary file with a randomly generated path, containing 'contents'.
-    TemporaryFile(const std::string& contents) : m_path(getTemporaryFilePath())
+    explicit TemporaryFile(const std::string& contents) : m_path(getTemporaryFilePath())
     {
         std::ofstream ofs(m_path);
         assert(ofs && "Stream encountered an error");
@@ -50,7 +51,7 @@ public:
     TemporaryFile& operator=(const TemporaryFile&) = delete;
 
     // Return the randomly generated path.
-    const std::filesystem::path& getPath() const
+    [[nodiscard]] const std::filesystem::path& getPath() const
     {
         return m_path;
     }
@@ -72,54 +73,76 @@ TEST_CASE("[System] sf::FileInputStream")
         STATIC_CHECK(std::is_nothrow_move_assignable_v<sf::FileInputStream>);
     }
 
-    SECTION("Default constructor")
-    {
-        sf::FileInputStream fileInputStream;
-        CHECK(fileInputStream.read(nullptr, 0) == -1);
-        CHECK(fileInputStream.seek(0) == -1);
-        CHECK(fileInputStream.tell() == -1);
-        CHECK(fileInputStream.getSize() == -1);
-    }
+    const TemporaryFile  temporaryFile("Hello world");
+    std::array<char, 32> buffer{};
 
-    const TemporaryFile temporaryFile("Hello world");
-    char                buffer[32];
+    SECTION("Construction")
+    {
+        SECTION("Default constructor")
+        {
+            sf::FileInputStream fileInputStream;
+            CHECK(fileInputStream.read(nullptr, 0) == std::nullopt);
+            CHECK(fileInputStream.seek(0) == std::nullopt);
+            CHECK(fileInputStream.tell() == std::nullopt);
+            CHECK(fileInputStream.getSize() == std::nullopt);
+        }
+
+        SECTION("File path constructor")
+        {
+            sf::FileInputStream fileInputStream(temporaryFile.getPath());
+            CHECK(fileInputStream.read(buffer.data(), 5) == 5);
+            CHECK(fileInputStream.tell() == 5);
+            CHECK(fileInputStream.getSize() == 11);
+            CHECK(std::string_view(buffer.data(), 5) == "Hello"sv);
+            CHECK(fileInputStream.seek(6) == 6);
+            CHECK(fileInputStream.tell() == 6);
+        }
+    }
 
     SECTION("Move semantics")
     {
         SECTION("Move constructor")
         {
-            sf::FileInputStream movedFileInputStream;
-            REQUIRE(movedFileInputStream.open(temporaryFile.getPath()));
-
+            sf::FileInputStream movedFileInputStream(temporaryFile.getPath());
             sf::FileInputStream fileInputStream = std::move(movedFileInputStream);
-            CHECK(fileInputStream.read(buffer, 6) == 6);
+            CHECK(fileInputStream.read(buffer.data(), 6) == 6);
             CHECK(fileInputStream.tell() == 6);
             CHECK(fileInputStream.getSize() == 11);
-            CHECK(std::string_view(buffer, 6) == "Hello "sv);
+            CHECK(std::string_view(buffer.data(), 6) == "Hello "sv);
         }
 
         SECTION("Move assignment")
         {
-            sf::FileInputStream movedFileInputStream;
-            REQUIRE(movedFileInputStream.open(temporaryFile.getPath()));
-
-            sf::FileInputStream fileInputStream;
+            sf::FileInputStream movedFileInputStream(temporaryFile.getPath());
+            const TemporaryFile temporaryFile2("Hello world the sequel");
+            sf::FileInputStream fileInputStream(temporaryFile2.getPath());
             fileInputStream = std::move(movedFileInputStream);
-            CHECK(fileInputStream.read(buffer, 6) == 6);
+            CHECK(fileInputStream.read(buffer.data(), 6) == 6);
             CHECK(fileInputStream.tell() == 6);
             CHECK(fileInputStream.getSize() == 11);
-            CHECK(std::string_view(buffer, 6) == "Hello "sv);
+            CHECK(std::string_view(buffer.data(), 6) == "Hello "sv);
         }
     }
 
-    SECTION("Temporary file stream")
+    SECTION("Temporary file stream open")
     {
         sf::FileInputStream fileInputStream;
         REQUIRE(fileInputStream.open(temporaryFile.getPath()));
-        CHECK(fileInputStream.read(buffer, 5) == 5);
+        CHECK(fileInputStream.read(buffer.data(), 5) == 5);
         CHECK(fileInputStream.tell() == 5);
         CHECK(fileInputStream.getSize() == 11);
-        CHECK(std::string_view(buffer, 5) == "Hello"sv);
+        CHECK(std::string_view(buffer.data(), 5) == "Hello"sv);
+        CHECK(fileInputStream.seek(6) == 6);
+        CHECK(fileInputStream.tell() == 6);
+    }
+
+    SECTION("Temporary file stream create")
+    {
+        sf::FileInputStream fileInputStream(temporaryFile.getPath());
+        CHECK(fileInputStream.read(buffer.data(), 5) == 5);
+        CHECK(fileInputStream.tell() == 5);
+        CHECK(fileInputStream.getSize() == 11);
+        CHECK(std::string_view(buffer.data(), 5) == "Hello"sv);
         CHECK(fileInputStream.seek(6) == 6);
         CHECK(fileInputStream.tell() == 6);
     }

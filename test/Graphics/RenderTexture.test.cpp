@@ -1,5 +1,8 @@
 #include <SFML/Graphics/RenderTexture.hpp>
 
+// Other 1st party headers
+#include <SFML/System/Exception.hpp>
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <WindowUtil.hpp>
@@ -17,67 +20,109 @@ TEST_CASE("[Graphics] sf::RenderTexture", runDisplayTests())
 
     SECTION("Construction")
     {
-        const sf::RenderTexture renderTexture;
-        CHECK(!renderTexture.isSmooth());
-        CHECK(!renderTexture.isRepeated());
-        CHECK(renderTexture.getSize() == sf::Vector2u(0, 0));
+        SECTION("Default constructor")
+        {
+            const sf::RenderTexture renderTexture;
+            CHECK(!renderTexture.isSmooth());
+            CHECK(!renderTexture.isRepeated());
+            CHECK(renderTexture.getSize() == sf::Vector2u(0, 0));
+        }
+
+        SECTION("2 parameter constructor")
+        {
+            CHECK_THROWS_AS(sf::RenderTexture({1'000'000, 1'000'000}), sf::Exception);
+
+            CHECK_NOTHROW(sf::RenderTexture({100, 100}, sf::ContextSettings{8 /* depthBits */, 0 /* stencilBits */}));
+            CHECK_NOTHROW(sf::RenderTexture({100, 100}, sf::ContextSettings{0 /* depthBits */, 8 /* stencilBits */}));
+
+            const sf::RenderTexture renderTexture({360, 480});
+            CHECK(renderTexture.getSize() == sf::Vector2u(360, 480));
+            CHECK(!renderTexture.isSmooth());
+            CHECK(!renderTexture.isRepeated());
+            CHECK(!renderTexture.isSrgb());
+
+            const auto& texture = renderTexture.getTexture();
+            CHECK(texture.getSize() == sf::Vector2u(360, 480));
+            CHECK(!texture.isSmooth());
+            CHECK(!texture.isSrgb());
+            CHECK(!texture.isRepeated());
+            CHECK(texture.getNativeHandle() != 0);
+        }
     }
 
-    SECTION("create()")
+    SECTION("resize()")
     {
         sf::RenderTexture renderTexture;
-        CHECK(!renderTexture.create({1'000'000, 1'000'000}));
-        CHECK(renderTexture.create({480, 360}));
+        CHECK(!renderTexture.resize({1'000'000, 1'000'000}));
+
+        CHECK(renderTexture.resize({100, 100}, sf::ContextSettings{8 /* depthBits */, 0 /* stencilBits */}));
+        CHECK(renderTexture.resize({100, 100}, sf::ContextSettings{0 /* depthBits */, 8 /* stencilBits */}));
+
+        REQUIRE(renderTexture.resize({360, 480}));
+        CHECK(renderTexture.getSize() == sf::Vector2u(360, 480));
+        CHECK(!renderTexture.isSmooth());
+        CHECK(!renderTexture.isRepeated());
+        CHECK(!renderTexture.isSrgb());
+
+        const auto& texture = renderTexture.getTexture();
+        CHECK(texture.getSize() == sf::Vector2u(360, 480));
+        CHECK(!texture.isSmooth());
+        CHECK(!texture.isSrgb());
+        CHECK(!texture.isRepeated());
+        CHECK(texture.getNativeHandle() != 0);
+    }
+
+    SECTION("resize()")
+    {
+        sf::RenderTexture renderTexture;
+        CHECK(!renderTexture.resize({1'000'000, 1'000'000}));
+        CHECK(renderTexture.resize({480, 360}));
         CHECK(!renderTexture.isSmooth());
         CHECK(!renderTexture.isRepeated());
         CHECK(renderTexture.getSize() == sf::Vector2u(480, 360));
         CHECK(!renderTexture.isSrgb());
-        CHECK(renderTexture.create({360, 480}));
+        CHECK(renderTexture.resize({360, 480}));
         CHECK(renderTexture.getSize() == sf::Vector2u(360, 480));
-        CHECK(renderTexture.create({100, 100}, sf::ContextSettings(8, 0)));
-        CHECK(renderTexture.create({100, 100}, sf::ContextSettings(0, 8)));
+        CHECK(renderTexture.resize({100, 100}, sf::ContextSettings{8 /* depthBits */, 0 /* stencilBits */}));
+        CHECK(renderTexture.resize({100, 100}, sf::ContextSettings{0 /* depthBits */, 8 /* stencilBits */}));
     }
 
-    SECTION("getMaximumAntialiasingLevel()")
+    SECTION("getMaximumAntiAliasingLevel()")
     {
-        CHECK(sf::RenderTexture::getMaximumAntialiasingLevel() <= 64);
+        CHECK(sf::RenderTexture::getMaximumAntiAliasingLevel() <= 64);
     }
 
     SECTION("Set/get smooth")
     {
-        sf::RenderTexture renderTexture;
+        sf::RenderTexture renderTexture({64, 64});
         renderTexture.setSmooth(true);
         CHECK(renderTexture.isSmooth());
     }
 
     SECTION("Set/get repeated")
     {
-        sf::RenderTexture renderTexture;
+        sf::RenderTexture renderTexture({64, 64});
         renderTexture.setRepeated(true);
         CHECK(renderTexture.isRepeated());
     }
 
     SECTION("generateMipmap()")
     {
-        sf::RenderTexture renderTexture;
-        CHECK(!renderTexture.generateMipmap());
-        CHECK(renderTexture.create({480, 360}));
+        sf::RenderTexture renderTexture({64, 64});
         CHECK(renderTexture.generateMipmap());
     }
 
     SECTION("setActive()")
     {
-        sf::RenderTexture renderTexture;
-        CHECK(!renderTexture.setActive());
-        CHECK(renderTexture.create({480, 360}));
+        sf::RenderTexture renderTexture({64, 64});
         CHECK(renderTexture.setActive());
+        CHECK(renderTexture.setActive(false));
+        CHECK(renderTexture.setActive(true));
     }
 
     SECTION("getTexture()")
     {
-        sf::RenderTexture renderTexture;
-        CHECK(renderTexture.getTexture().getSize() == sf::Vector2u(0, 0));
-        CHECK(renderTexture.create({480, 360}));
-        CHECK(renderTexture.getTexture().getSize() == sf::Vector2u(480, 360));
+        const sf::RenderTexture renderTexture({64, 64});
+        CHECK(renderTexture.getTexture().getSize() == sf::Vector2u(64, 64));
     }
 }

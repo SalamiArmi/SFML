@@ -26,22 +26,21 @@
 ////////////////////////////////////////////////////////////
 namespace
 {
-using Vec3   = float[3];
-using Matrix = float[4][4];
+using Matrix = std::array<std::array<float, 4>, 4>;
 
 // Multiply 2 matrices
 void matrixMultiply(Matrix& result, const Matrix& left, const Matrix& right)
 {
     Matrix temp;
 
-    for (int i = 0; i < 4; ++i)
+    for (std::size_t i = 0; i < temp.size(); ++i)
     {
-        for (int j = 0; j < 4; ++j)
+        for (std::size_t j = 0; j < temp[0].size(); ++j)
             temp[i][j] = left[0][j] * right[i][0] + left[1][j] * right[i][1] + left[2][j] * right[i][2] +
                          left[3][j] * right[i][3];
     }
 
-    std::memcpy(result, temp, sizeof(Matrix));
+    result = temp;
 }
 
 // Rotate a matrix around the x-axis
@@ -50,12 +49,12 @@ void matrixRotateX(Matrix& result, sf::Angle angle)
     const float rad = angle.asRadians();
 
     // clang-format off
-    const Matrix matrix = {
+    const Matrix matrix = {{
         {1.f,   0.f,           0.f,           0.f},
         {0.f,   std::cos(rad), std::sin(rad), 0.f},
         {0.f,  -std::sin(rad), std::cos(rad), 0.f},
         {0.f,   0.f,           0.f,           1.f}
-    };
+    }};
     // clang-format on
 
     matrixMultiply(result, result, matrix);
@@ -67,12 +66,12 @@ void matrixRotateY(Matrix& result, sf::Angle angle)
     const float rad = angle.asRadians();
 
     // clang-format off
-    const Matrix matrix = {
+    const Matrix matrix = {{
         { std::cos(rad), 0.f, std::sin(rad), 0.f},
         { 0.f,           1.f, 0.f,           0.f},
         {-std::sin(rad), 0.f, std::cos(rad), 0.f},
         { 0.f,           0.f, 0.f,           1.f}
-    };
+    }};
     // clang-format on
 
     matrixMultiply(result, result, matrix);
@@ -84,69 +83,45 @@ void matrixRotateZ(Matrix& result, sf::Angle angle)
     const float rad = angle.asRadians();
 
     // clang-format off
-    const Matrix matrix = {
+    const Matrix matrix = {{
         { std::cos(rad), std::sin(rad), 0.f, 0.f},
         {-std::sin(rad), std::cos(rad), 0.f, 0.f},
         { 0.f,           0.f,           1.f, 0.f},
         { 0.f,           0.f,           0.f, 1.f}
-    };
+    }};
     // clang-format on
 
     matrixMultiply(result, result, matrix);
 }
 
 // Construct a lookat view matrix
-void matrixLookAt(Matrix& result, const Vec3& eye, const Vec3& center, const Vec3& up)
+void matrixLookAt(Matrix& result, const sf::Vector3f& eye, const sf::Vector3f& center, const sf::Vector3f& up)
 {
     // Forward-looking vector
-    // clang-format off
-    Vec3 forward = {
-        center[0] - eye[0],
-        center[1] - eye[1],
-        center[2] - eye[2]
-    };
-    // clang-format on
-
-    // Normalize
-    float factor = 1.0f / std::sqrt(forward[0] * forward[0] + forward[1] * forward[1] + forward[2] * forward[2]);
-
-    for (float& f : forward)
-        f *= factor;
+    const sf::Vector3f forward = (center - eye).normalized();
 
     // Side vector (Forward cross product Up)
-    // clang-format off
-    Vec3 side = {
-        forward[1] * up[2] - forward[2] * up[1],
-        forward[2] * up[0] - forward[0] * up[2],
-        forward[0] * up[1] - forward[1] * up[0]
-    };
-    // clang-format on
+    const sf::Vector3f side = forward.cross(up).normalized();
 
-    // Normalize
-    factor = 1.0f / std::sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
-
-    for (float& f : side)
-        f *= factor;
-
-    result[0][0] = side[0];
-    result[0][1] = side[1] * forward[2] - side[2] * forward[1];
-    result[0][2] = -forward[0];
+    result[0][0] = side.x;
+    result[0][1] = side.y * forward.z - side.z * forward.y;
+    result[0][2] = -forward.x;
     result[0][3] = 0.f;
 
-    result[1][0] = side[1];
-    result[1][1] = side[2] * forward[0] - side[0] * forward[2];
-    result[1][2] = -forward[1];
+    result[1][0] = side.y;
+    result[1][1] = side.z * forward.x - side.x * forward.z;
+    result[1][2] = -forward.y;
     result[1][3] = 0.f;
 
-    result[2][0] = side[2];
-    result[2][1] = side[0] * forward[1] - side[1] * forward[0];
-    result[2][2] = -forward[2];
+    result[2][0] = side.z;
+    result[2][1] = side.x * forward.y - side.y * forward.x;
+    result[2][2] = -forward.z;
     result[2][3] = 0.f;
 
-    result[3][0] = (-eye[0]) * result[0][0] + (-eye[1]) * result[1][0] + (-eye[2]) * result[2][0];
-    result[3][1] = (-eye[0]) * result[0][1] + (-eye[1]) * result[1][1] + (-eye[2]) * result[2][1];
-    result[3][2] = (-eye[0]) * result[0][2] + (-eye[1]) * result[1][2] + (-eye[2]) * result[2][2];
-    result[3][3] = (-eye[0]) * result[0][3] + (-eye[1]) * result[1][3] + (-eye[2]) * result[2][3] + 1.0f;
+    result[3][0] = (-eye.x) * result[0][0] + (-eye.y) * result[1][0] + (-eye.z) * result[2][0];
+    result[3][1] = (-eye.x) * result[0][1] + (-eye.y) * result[1][1] + (-eye.z) * result[2][1];
+    result[3][2] = (-eye.x) * result[0][2] + (-eye.y) * result[1][2] + (-eye.z) * result[2][2];
+    result[3][3] = (-eye.x) * result[0][3] + (-eye.y) * result[1][3] + (-eye.z) * result[2][3] + 1.0f;
 }
 
 // Construct a perspective projection matrix
@@ -588,6 +563,8 @@ public:
             return;
         }
 
+        VkPhysicalDeviceType deviceType = VK_PHYSICAL_DEVICE_TYPE_OTHER;
+
         // Look for a GPU that supports swapchains
         for (VkPhysicalDevice dev : devices)
         {
@@ -630,9 +607,16 @@ public:
                 gpu = dev;
                 break;
             }
-            else if (deviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
+            if (deviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
             {
-                gpu = dev;
+                gpu        = dev;
+                deviceType = VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+            }
+            else if ((deviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) &&
+                     (deviceType != VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU))
+            {
+                gpu        = dev;
+                deviceType = VK_PHYSICAL_DEVICE_TYPE_CPU;
             }
         }
 
@@ -701,12 +685,12 @@ public:
 
             if ((queueFamilyProperties[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && (surfaceSupported == VK_TRUE))
             {
-                queueFamilyIndex = static_cast<int>(i);
+                queueFamilyIndex = static_cast<std::uint32_t>(i);
                 break;
             }
         }
 
-        if (queueFamilyIndex < 0)
+        if (!queueFamilyIndex.has_value())
         {
             vulkanAvailable = false;
             return;
@@ -717,11 +701,11 @@ public:
         VkDeviceQueueCreateInfo deviceQueueCreateInfo = VkDeviceQueueCreateInfo();
         deviceQueueCreateInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
         deviceQueueCreateInfo.queueCount              = 1;
-        deviceQueueCreateInfo.queueFamilyIndex        = static_cast<std::uint32_t>(queueFamilyIndex);
+        deviceQueueCreateInfo.queueFamilyIndex        = *queueFamilyIndex;
         deviceQueueCreateInfo.pQueuePriorities        = &queuePriority;
 
         // Enable the swapchain extension
-        const char* extensions[1] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+        static constexpr std::array extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
         // Enable anisotropic filtering
         VkPhysicalDeviceFeatures physicalDeviceFeatures = VkPhysicalDeviceFeatures();
@@ -729,8 +713,8 @@ public:
 
         VkDeviceCreateInfo deviceCreateInfo      = VkDeviceCreateInfo();
         deviceCreateInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-        deviceCreateInfo.enabledExtensionCount   = 1;
-        deviceCreateInfo.ppEnabledExtensionNames = extensions;
+        deviceCreateInfo.enabledExtensionCount   = static_cast<std::uint32_t>(extensions.size());
+        deviceCreateInfo.ppEnabledExtensionNames = extensions.data();
         deviceCreateInfo.queueCreateInfoCount    = 1;
         deviceCreateInfo.pQueueCreateInfos       = &deviceQueueCreateInfo;
         deviceCreateInfo.pEnabledFeatures        = &physicalDeviceFeatures;
@@ -743,7 +727,7 @@ public:
         }
 
         // Retrieve a handle to the logical device command queue
-        vkGetDeviceQueue(device, static_cast<std::uint32_t>(queueFamilyIndex), 0, &queue);
+        vkGetDeviceQueue(device, *queueFamilyIndex, 0, &queue);
     }
 
     // Query surface formats and set up swapchain
@@ -924,16 +908,16 @@ public:
         // Use the vertex shader SPIR-V code to create a vertex shader module
         {
             sf::FileInputStream file;
-
             if (!file.open("resources/shader.vert.spv"))
             {
                 vulkanAvailable = false;
                 return;
             }
 
-            std::vector<std::uint32_t> buffer(static_cast<std::size_t>(file.getSize()) / sizeof(std::uint32_t));
+            const auto                 fileSize = file.getSize().value();
+            std::vector<std::uint32_t> buffer(fileSize / sizeof(std::uint32_t));
 
-            if (file.read(buffer.data(), file.getSize()) != file.getSize())
+            if (file.read(buffer.data(), fileSize) != file.getSize())
             {
                 vulkanAvailable = false;
                 return;
@@ -952,16 +936,16 @@ public:
         // Use the fragment shader SPIR-V code to create a fragment shader module
         {
             sf::FileInputStream file;
-
             if (!file.open("resources/shader.frag.spv"))
             {
                 vulkanAvailable = false;
                 return;
             }
 
-            std::vector<std::uint32_t> buffer(static_cast<std::size_t>(file.getSize()) / sizeof(std::uint32_t));
+            const auto                 fileSize = file.getSize().value();
+            std::vector<std::uint32_t> buffer(fileSize / sizeof(std::uint32_t));
 
-            if (file.read(buffer.data(), file.getSize()) != file.getSize())
+            if (file.read(buffer.data(), fileSize) != file.getSize())
             {
                 vulkanAvailable = false;
                 return;
@@ -994,7 +978,7 @@ public:
     // Setup renderpass and its subpass dependencies
     void setupRenderpass()
     {
-        VkAttachmentDescription attachmentDescriptions[2];
+        std::array<VkAttachmentDescription, 2> attachmentDescriptions{};
 
         // Color attachment
         attachmentDescriptions[0]                = VkAttachmentDescription();
@@ -1043,8 +1027,8 @@ public:
 
         VkRenderPassCreateInfo renderPassCreateInfo = VkRenderPassCreateInfo();
         renderPassCreateInfo.sType                  = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-        renderPassCreateInfo.attachmentCount        = 2;
-        renderPassCreateInfo.pAttachments           = attachmentDescriptions;
+        renderPassCreateInfo.attachmentCount        = static_cast<std::uint32_t>(attachmentDescriptions.size());
+        renderPassCreateInfo.pAttachments           = attachmentDescriptions.data();
         renderPassCreateInfo.subpassCount           = 1;
         renderPassCreateInfo.pSubpasses             = &subpassDescription;
         renderPassCreateInfo.dependencyCount        = 1;
@@ -1061,7 +1045,7 @@ public:
     // Set up uniform buffer and texture sampler descriptor set layouts
     void setupDescriptorSetLayout()
     {
-        VkDescriptorSetLayoutBinding descriptorSetLayoutBindings[2];
+        std::array<VkDescriptorSetLayoutBinding, 2> descriptorSetLayoutBindings{};
 
         // Layout binding for uniform buffer
         descriptorSetLayoutBindings[0]                 = VkDescriptorSetLayoutBinding();
@@ -1079,8 +1063,8 @@ public:
 
         VkDescriptorSetLayoutCreateInfo descriptorSetLayoutCreateInfo = VkDescriptorSetLayoutCreateInfo();
         descriptorSetLayoutCreateInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        descriptorSetLayoutCreateInfo.bindingCount = 2;
-        descriptorSetLayoutCreateInfo.pBindings    = descriptorSetLayoutBindings;
+        descriptorSetLayoutCreateInfo.bindingCount = static_cast<std::uint32_t>(descriptorSetLayoutBindings.size());
+        descriptorSetLayoutCreateInfo.pBindings    = descriptorSetLayoutBindings.data();
 
         // Create descriptor set layout
         if (vkCreateDescriptorSetLayout(device, &descriptorSetLayoutCreateInfo, nullptr, &descriptorSetLayout) != VK_SUCCESS)
@@ -1116,7 +1100,7 @@ public:
         vertexInputBindingDescription.inputRate                       = VK_VERTEX_INPUT_RATE_VERTEX;
 
         // Set up how the vertex buffer data is interpreted as attributes by the vertex shader
-        VkVertexInputAttributeDescription vertexInputAttributeDescriptions[3];
+        std::array<VkVertexInputAttributeDescription, 3> vertexInputAttributeDescriptions{};
 
         // Position attribute
         vertexInputAttributeDescriptions[0]          = VkVertexInputAttributeDescription();
@@ -1143,8 +1127,9 @@ public:
         vertexInputStateCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
         vertexInputStateCreateInfo.vertexBindingDescriptionCount   = 1;
         vertexInputStateCreateInfo.pVertexBindingDescriptions      = &vertexInputBindingDescription;
-        vertexInputStateCreateInfo.vertexAttributeDescriptionCount = 3;
-        vertexInputStateCreateInfo.pVertexAttributeDescriptions    = vertexInputAttributeDescriptions;
+        vertexInputStateCreateInfo.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(
+            vertexInputAttributeDescriptions.size());
+        vertexInputStateCreateInfo.pVertexAttributeDescriptions = vertexInputAttributeDescriptions.data();
 
         // We want to generate a triangle list with our vertex data
         VkPipelineInputAssemblyStateCreateInfo inputAssemblyStateCreateInfo = VkPipelineInputAssemblyStateCreateInfo();
@@ -1220,8 +1205,8 @@ public:
 
         VkGraphicsPipelineCreateInfo graphicsPipelineCreateInfo = VkGraphicsPipelineCreateInfo();
         graphicsPipelineCreateInfo.sType                        = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-        graphicsPipelineCreateInfo.stageCount                   = 2;
-        graphicsPipelineCreateInfo.pStages                      = shaderStages;
+        graphicsPipelineCreateInfo.stageCount                   = static_cast<std::uint32_t>(shaderStages.size());
+        graphicsPipelineCreateInfo.pStages                      = shaderStages.data();
         graphicsPipelineCreateInfo.pVertexInputState            = &vertexInputStateCreateInfo;
         graphicsPipelineCreateInfo.pInputAssemblyState          = &inputAssemblyStateCreateInfo;
         graphicsPipelineCreateInfo.pViewportState               = &pipelineViewportStateCreateInfo;
@@ -1258,9 +1243,9 @@ public:
         for (std::size_t i = 0; i < swapchainFramebuffers.size(); ++i)
         {
             // Each framebuffer consists of a corresponding swapchain image and the shared depth image
-            VkImageView attachments[] = {swapchainImageViews[i], depthImageView};
+            const std::array attachments = {swapchainImageViews[i], depthImageView};
 
-            framebufferCreateInfo.pAttachments = attachments;
+            framebufferCreateInfo.pAttachments = attachments.data();
 
             // Create the framebuffer
             if (vkCreateFramebuffer(device, &framebufferCreateInfo, nullptr, &swapchainFramebuffers[i]) != VK_SUCCESS)
@@ -1277,7 +1262,7 @@ public:
         // We want to be able to reset command buffers after submitting them
         VkCommandPoolCreateInfo commandPoolCreateInfo = VkCommandPoolCreateInfo();
         commandPoolCreateInfo.sType                   = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-        commandPoolCreateInfo.queueFamilyIndex        = static_cast<std::uint32_t>(queueFamilyIndex);
+        commandPoolCreateInfo.queueFamilyIndex        = *queueFamilyIndex;
         commandPoolCreateInfo.flags                   = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
 
         // Create our command pool
@@ -1802,7 +1787,6 @@ public:
     {
         // Load the image data
         sf::Image imageData;
-
         if (!imageData.loadFromFile("resources/logo.png"))
         {
             vulkanAvailable = false;
@@ -2147,7 +2131,7 @@ public:
     void setupDescriptorPool()
     {
         // We need to allocate as many descriptor sets as we have frames in flight
-        VkDescriptorPoolSize descriptorPoolSizes[2];
+        std::array<VkDescriptorPoolSize, 2> descriptorPoolSizes{};
 
         descriptorPoolSizes[0]                 = VkDescriptorPoolSize();
         descriptorPoolSizes[0].type            = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -2159,8 +2143,8 @@ public:
 
         VkDescriptorPoolCreateInfo descriptorPoolCreateInfo = VkDescriptorPoolCreateInfo();
         descriptorPoolCreateInfo.sType                      = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        descriptorPoolCreateInfo.poolSizeCount              = 2;
-        descriptorPoolCreateInfo.pPoolSizes                 = descriptorPoolSizes;
+        descriptorPoolCreateInfo.poolSizeCount              = static_cast<std::uint32_t>(descriptorPoolSizes.size());
+        descriptorPoolCreateInfo.pPoolSizes                 = descriptorPoolSizes.data();
         descriptorPoolCreateInfo.maxSets                    = static_cast<std::uint32_t>(swapchainImages.size());
 
         // Create the descriptor pool
@@ -2196,7 +2180,7 @@ public:
         // For every descriptor set, set up the bindings to our uniform buffer and texture sampler
         for (std::size_t i = 0; i < descriptorSets.size(); ++i)
         {
-            VkWriteDescriptorSet writeDescriptorSets[2];
+            std::array<VkWriteDescriptorSet, 2> writeDescriptorSets{};
 
             // Uniform buffer binding information
             VkDescriptorBufferInfo descriptorBufferInfo = VkDescriptorBufferInfo();
@@ -2229,7 +2213,11 @@ public:
             writeDescriptorSets[1].pImageInfo      = &descriptorImageInfo;
 
             // Update the descriptor set
-            vkUpdateDescriptorSets(device, 2, writeDescriptorSets, 0, nullptr);
+            vkUpdateDescriptorSets(device,
+                                   static_cast<std::uint32_t>(writeDescriptorSets.size()),
+                                   writeDescriptorSets.data(),
+                                   0,
+                                   nullptr);
         }
     }
 
@@ -2259,7 +2247,7 @@ public:
     void setupDraw()
     {
         // Set up our clear colors
-        VkClearValue clearColors[2];
+        std::array<VkClearValue, 2> clearColors{};
 
         // Clear color buffer to opaque black
         clearColors[0]                  = VkClearValue();
@@ -2279,8 +2267,8 @@ public:
         renderPassBeginInfo.renderArea.offset.x   = 0;
         renderPassBeginInfo.renderArea.offset.y   = 0;
         renderPassBeginInfo.renderArea.extent     = swapchainExtent;
-        renderPassBeginInfo.clearValueCount       = 2;
-        renderPassBeginInfo.pClearValues          = clearColors;
+        renderPassBeginInfo.clearValueCount       = static_cast<std::uint32_t>(clearColors.size());
+        renderPassBeginInfo.pClearValues          = clearColors.data();
 
         // Simultaneous use: this command buffer can be resubmitted to a queue before a previous submission is completed
         VkCommandBufferBeginInfo commandBufferBeginInfo = VkCommandBufferBeginInfo();
@@ -2397,7 +2385,14 @@ public:
     void updateUniformBuffer(float elapsed)
     {
         // Construct the model matrix
-        Matrix model = {{1.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f}};
+        // clang-format off
+        Matrix model = {{
+            {1.0f, 0.0f, 0.0f, 0.0f},
+            {0.0f, 1.0f, 0.0f, 0.0f},
+            {0.0f, 0.0f, 1.0f, 0.0f},
+            {0.0f, 0.0f, 0.0f, 1.0f}
+        }};
+        // clang-format on
 
         matrixRotateX(model, sf::degrees(elapsed * 59.0f));
         matrixRotateY(model, sf::degrees(elapsed * 83.0f));
@@ -2413,12 +2408,11 @@ public:
         model[3][2] += y;
 
         // Construct the view matrix
-        const Vec3 eye    = {0.0f, 4.0f, 0.0f};
-        const Vec3 center = {0.0f, 0.0f, 0.0f};
-        const Vec3 up     = {0.0f, 0.0f, 1.0f};
+        const sf::Vector3f eye(0.0f, 4.0f, 0.0f);
+        const sf::Vector3f center(0.0f, 0.0f, 0.0f);
+        const sf::Vector3f up(0.0f, 0.0f, 1.0f);
 
         Matrix view;
-
         matrixLookAt(view, eye, center, up);
 
         // Construct the projection matrix
@@ -2442,9 +2436,9 @@ public:
         }
 
         // Copy the matrix data into the current frame's uniform buffer
-        std::memcpy(ptr + sizeof(Matrix) * 0, model, sizeof(Matrix));
-        std::memcpy(ptr + sizeof(Matrix) * 1, view, sizeof(Matrix));
-        std::memcpy(ptr + sizeof(Matrix) * 2, projection, sizeof(Matrix));
+        std::memcpy(ptr + sizeof(Matrix) * 0, model.data(), sizeof(Matrix));
+        std::memcpy(ptr + sizeof(Matrix) * 1, view.data(), sizeof(Matrix));
+        std::memcpy(ptr + sizeof(Matrix) * 2, projection.data(), sizeof(Matrix));
 
         // Unmap the buffer
         vkUnmapMemory(device, uniformBuffersMemory[currentFrame]);
@@ -2542,18 +2536,18 @@ public:
         while (window.isOpen())
         {
             // Process events
-            for (sf::Event event; window.pollEvent(event);)
+            while (const std::optional event = window.pollEvent())
             {
-                // Close window: exit
-                if (event.type == sf::Event::Closed)
+                // Window closed or escape key pressed: exit
+                if (event->is<sf::Event::Closed>() ||
+                    (event->is<sf::Event::KeyPressed>() &&
+                     event->getIf<sf::Event::KeyPressed>()->code == sf::Keyboard::Key::Escape))
+                {
                     window.close();
-
-                // Escape key: exit
-                if ((event.type == sf::Event::KeyPressed) && (event.key.code == sf::Keyboard::Key::Escape))
-                    window.close();
+                }
 
                 // Re-create the swapchain when the window is resized
-                if (event.type == sf::Event::Resized)
+                if (event->is<sf::Event::Resized>())
                     swapchainOutOfDate = true;
             }
 
@@ -2579,47 +2573,47 @@ private:
     unsigned int       currentFrame{};
     bool               swapchainOutOfDate{};
 
-    VkInstance                      instance{};
-    VkDebugReportCallbackEXT        debugReportCallback{};
-    VkSurfaceKHR                    surface{};
-    VkPhysicalDevice                gpu{};
-    int                             queueFamilyIndex{-1};
-    VkDevice                        device{};
-    VkQueue                         queue{};
-    VkSurfaceFormatKHR              swapchainFormat{};
-    VkExtent2D                      swapchainExtent{};
-    VkSwapchainKHR                  swapchain{};
-    std::vector<VkImage>            swapchainImages;
-    std::vector<VkImageView>        swapchainImageViews;
-    VkFormat                        depthFormat{VK_FORMAT_UNDEFINED};
-    VkImage                         depthImage{};
-    VkDeviceMemory                  depthImageMemory{};
-    VkImageView                     depthImageView{};
-    VkShaderModule                  vertexShaderModule{};
-    VkShaderModule                  fragmentShaderModule{};
-    VkPipelineShaderStageCreateInfo shaderStages[2]{};
-    VkDescriptorSetLayout           descriptorSetLayout{};
-    VkPipelineLayout                pipelineLayout{};
-    VkRenderPass                    renderPass{};
-    VkPipeline                      graphicsPipeline{};
-    std::vector<VkFramebuffer>      swapchainFramebuffers;
-    VkCommandPool                   commandPool{};
-    VkBuffer                        vertexBuffer{};
-    VkDeviceMemory                  vertexBufferMemory{};
-    VkBuffer                        indexBuffer{};
-    VkDeviceMemory                  indexBufferMemory{};
-    std::vector<VkBuffer>           uniformBuffers;
-    std::vector<VkDeviceMemory>     uniformBuffersMemory;
-    VkImage                         textureImage{};
-    VkDeviceMemory                  textureImageMemory{};
-    VkImageView                     textureImageView{};
-    VkSampler                       textureSampler{};
-    VkDescriptorPool                descriptorPool{};
-    std::vector<VkDescriptorSet>    descriptorSets;
-    std::vector<VkCommandBuffer>    commandBuffers;
-    std::vector<VkSemaphore>        imageAvailableSemaphores;
-    std::vector<VkSemaphore>        renderFinishedSemaphores;
-    std::vector<VkFence>            fences;
+    VkInstance                                     instance{};
+    VkDebugReportCallbackEXT                       debugReportCallback{};
+    VkSurfaceKHR                                   surface{};
+    VkPhysicalDevice                               gpu{};
+    std::optional<std::uint32_t>                   queueFamilyIndex;
+    VkDevice                                       device{};
+    VkQueue                                        queue{};
+    VkSurfaceFormatKHR                             swapchainFormat{};
+    VkExtent2D                                     swapchainExtent{};
+    VkSwapchainKHR                                 swapchain{};
+    std::vector<VkImage>                           swapchainImages;
+    std::vector<VkImageView>                       swapchainImageViews;
+    VkFormat                                       depthFormat{VK_FORMAT_UNDEFINED};
+    VkImage                                        depthImage{};
+    VkDeviceMemory                                 depthImageMemory{};
+    VkImageView                                    depthImageView{};
+    VkShaderModule                                 vertexShaderModule{};
+    VkShaderModule                                 fragmentShaderModule{};
+    std::array<VkPipelineShaderStageCreateInfo, 2> shaderStages{};
+    VkDescriptorSetLayout                          descriptorSetLayout{};
+    VkPipelineLayout                               pipelineLayout{};
+    VkRenderPass                                   renderPass{};
+    VkPipeline                                     graphicsPipeline{};
+    std::vector<VkFramebuffer>                     swapchainFramebuffers;
+    VkCommandPool                                  commandPool{};
+    VkBuffer                                       vertexBuffer{};
+    VkDeviceMemory                                 vertexBufferMemory{};
+    VkBuffer                                       indexBuffer{};
+    VkDeviceMemory                                 indexBufferMemory{};
+    std::vector<VkBuffer>                          uniformBuffers;
+    std::vector<VkDeviceMemory>                    uniformBuffersMemory;
+    VkImage                                        textureImage{};
+    VkDeviceMemory                                 textureImageMemory{};
+    VkImageView                                    textureImageView{};
+    VkSampler                                      textureSampler{};
+    VkDescriptorPool                               descriptorPool{};
+    std::vector<VkDescriptorSet>                   descriptorSets;
+    std::vector<VkCommandBuffer>                   commandBuffers;
+    std::vector<VkSemaphore>                       imageAvailableSemaphores;
+    std::vector<VkSemaphore>                       renderFinishedSemaphores;
+    std::vector<VkFence>                           fences;
     // NOLINTEND(readability-identifier-naming)
 };
 

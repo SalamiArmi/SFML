@@ -63,7 +63,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Create a new context, not associated to a window
     ///
-    /// \param shared Context to share the new one with (can be nullptr)
+    /// \param shared Context to share the new one with (can be `nullptr`)
     ///
     ////////////////////////////////////////////////////////////
     DRMContext(DRMContext* shared);
@@ -87,7 +87,7 @@ public:
     /// \param size     Back buffer width and height, in pixels
     ///
     ////////////////////////////////////////////////////////////
-    DRMContext(DRMContext* shared, const ContextSettings& settings, const Vector2u& size);
+    DRMContext(DRMContext* shared, const ContextSettings& settings, Vector2u size);
 
     ////////////////////////////////////////////////////////////
     /// \brief Destructor
@@ -101,7 +101,7 @@ public:
     ///
     /// \param current Whether to make the context current or no longer current
     ///
-    /// \return True on success, false if any error happened
+    /// \return `true` on success, `false` if any error happened
     ///
     ////////////////////////////////////////////////////////////
     bool makeCurrent(bool current) override;
@@ -120,7 +120,7 @@ public:
     /// This can avoid some visual artifacts, and limit the framerate
     /// to a good value (but not constant across different computers).
     ///
-    /// \param enabled: True to enable v-sync, false to deactivate
+    /// \param enabled: `true` to enable v-sync, `false` to deactivate
     ///
     ////////////////////////////////////////////////////////////
     void setVerticalSyncEnabled(bool enabled) override;
@@ -128,7 +128,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Create the EGL context
     ///
-    /// \param shared       Context to share the new one with (can be nullptr)
+    /// \param shared       Context to share the new one with (can be `nullptr`)
     /// \param bitsPerPixel Pixel depth, in bits per pixel
     /// \param settings     Creation parameters
     ///
@@ -139,11 +139,10 @@ public:
     /// \brief Create the EGL surface
     ///
     /// \param size    Back buffer width and height, in pixels
-    /// \param bpp     Pixel depth, in bits per pixel
     /// \param scanout True to present the surface to the screen
     ///
     ////////////////////////////////////////////////////////////
-    void createSurface(const Vector2u& size, unsigned int bpp, bool scanout);
+    void createSurface(Vector2u size, bool scanout);
 
     ////////////////////////////////////////////////////////////
     /// \brief Destroy the EGL surface
@@ -158,13 +157,12 @@ public:
     /// \brief Get the best EGL visual for a given set of video settings
     ///
     /// \param display      EGL display
-    /// \param bitsPerPixel Pixel depth, in bits per pixel
     /// \param settings     Requested context settings
     ///
     /// \return The best EGL config
     ///
     ////////////////////////////////////////////////////////////
-    static EGLConfig getBestConfig(EGLDisplay display, unsigned int bitsPerPixel, const ContextSettings& settings);
+    static EGLConfig getBestConfig(EGLDisplay display, const ContextSettings& settings);
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the address of an OpenGL function
@@ -204,7 +202,6 @@ private:
     gbm_bo*      m_currentBO{};
     gbm_bo*      m_nextBO{};
     gbm_surface* m_gbmSurface{};
-    Vector2u     m_size;
     bool         m_shown{};
     bool         m_scanOut{};
 };

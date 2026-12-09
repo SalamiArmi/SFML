@@ -34,6 +34,8 @@
 #include <SFML/System/Angle.hpp>
 #include <SFML/System/Vector3.hpp>
 
+#include <functional>
+
 
 namespace sf
 {
@@ -61,9 +63,9 @@ public:
     ///
     /// Sounds will play at gain 1 when the listener
     /// is positioned within the inner angle of the cone.
-    /// Sounds will play at outerGain when the listener is
+    /// Sounds will play at `outerGain` when the listener is
     /// positioned outside the outer angle of the cone.
-    /// The gain declines linearly from 1 to outerGain as the
+    /// The gain declines linearly from 1 to `outerGain` as the
     /// listener moves from the inner angle to the outer angle.
     ///
     ////////////////////////////////////////////////////////////
@@ -75,12 +77,100 @@ public:
     };
 
     ////////////////////////////////////////////////////////////
-    /// \brief Copy constructor
+    /// \brief Callable that is provided with sound data for processing
     ///
-    /// \param copy Instance to copy
+    /// When the audio engine sources sound data from sound
+    /// sources it will pass the data through an effects
+    /// processor if one is set. The sound data will already be
+    /// converted to the internal floating point format.
+    ///
+    /// Sound data that is processed this way is provided in
+    /// frames. Each frame contains 1 floating point sample per
+    /// channel. If e.g. the data source provides stereo data,
+    /// each frame will contain 2 floats.
+    ///
+    /// The effects processor function takes 4 parameters:
+    ///   - The input data frames, channels interleaved
+    ///   - The number of input data frames available
+    ///   - The buffer to write output data frames to, channels interleaved
+    ///   - The number of output data frames that the output buffer can hold
+    ///   - The channel count
+    ///
+    /// The input and output frame counts are in/out parameters.
+    ///
+    /// When this function is called, the input count will
+    /// contain the number of frames available in the input
+    /// buffer. The output count will contain the size of the
+    /// output buffer i.e. the maximum number of frames that
+    /// can be written to the output buffer.
+    ///
+    /// Attempting to read more frames than the input frame
+    /// count or write more frames than the output frame count
+    /// will result in undefined behaviour.
+    ///
+    /// It is important to note that the channel count of the
+    /// audio engine currently sourcing data from this sound
+    /// will always be provided in `frameChannelCount`. This can
+    /// be different from the channel count of the sound source
+    /// so make sure to size necessary processing buffers
+    /// according to the engine channel count and not the sound
+    /// source channel count.
+    ///
+    /// When done processing the frames, the input and output
+    /// frame counts must be updated to reflect the actual
+    /// number of frames that were read from the input and
+    /// written to the output.
+    ///
+    /// The processing function should always try to process as
+    /// much sound data as possible i.e. always try to fill the
+    /// output buffer to the maximum. In certain situations for
+    /// specific effects it can be possible that the input frame
+    /// count and output frame count aren't equal. As long as
+    /// the frame counts are updated accordingly this is
+    /// perfectly valid.
+    ///
+    /// If the audio engine determines that no audio data is
+    /// available from the data source, the input data frames
+    /// pointer is set to `nullptr` and the input frame count is
+    /// set to 0. In this case it is up to the function to
+    /// decide how to handle the situation. For specific effects
+    /// e.g. Echo/Delay buffered data might still be able to be
+    /// written to the output buffer even if there is no longer
+    /// any input data.
+    ///
+    /// An important thing to remember is that this function is
+    /// directly called by the audio engine. Because the audio
+    /// engine runs on an internal thread of its own, make sure
+    /// access to shared data is synchronized appropriately.
+    ///
+    /// Because this function is stored by the `SoundSource`
+    /// object it will be able to be called as long as the
+    /// `SoundSource` object hasn't yet been destroyed. Make sure
+    /// that any data this function references outlives the
+    /// SoundSource object otherwise use-after-free errors will
+    /// occur.
     ///
     ////////////////////////////////////////////////////////////
-    SoundSource(const SoundSource& copy) = default;
+    using EffectProcessor = std::function<
+        void(const float* inputFrames, unsigned int& inputFrameCount, float* outputFrames, unsigned int& outputFrameCount, unsigned int frameChannelCount)>;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Copy constructor
+    ///
+    ////////////////////////////////////////////////////////////
+    SoundSource(const SoundSource&) = default;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Move constructor
+    ///
+    ////////////////////////////////////////////////////////////
+    SoundSource(SoundSource&&) noexcept = default;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Move assignment
+    ///
+    ////////////////////////////////////////////////////////////
+    SoundSource& operator=(SoundSource&&) noexcept = default;
 
     ////////////////////////////////////////////////////////////
     /// \brief Destructor
@@ -99,7 +189,7 @@ public:
     ///
     /// \param pitch New pitch to apply to the sound
     ///
-    /// \see getPitch
+    /// \see `getPitch`
     ///
     ////////////////////////////////////////////////////////////
     void setPitch(float pitch);
@@ -114,7 +204,7 @@ public:
     ///
     /// \param pan New pan to apply to the sound [-1, +1]
     ///
-    /// \see getPan
+    /// \see `getPan`
     ///
     ////////////////////////////////////////////////////////////
     void setPan(float pan);
@@ -127,7 +217,7 @@ public:
     ///
     /// \param volume Volume of the sound
     ///
-    /// \see getVolume
+    /// \see `getVolume`
     ///
     ////////////////////////////////////////////////////////////
     void setVolume(float volume);
@@ -140,9 +230,9 @@ public:
     /// 3D space and exhibiting various physical phenomena such as
     /// directional attenuation and doppler shift.
     ///
-    /// \param enabled True to enable spatialization, false to disable
+    /// \param enabled `true` to enable spatialization, `false` to disable
     ///
-    /// \see isSpatializationEnabled
+    /// \see `isSpatializationEnabled`
     ///
     ////////////////////////////////////////////////////////////
     void setSpatializationEnabled(bool enabled);
@@ -156,7 +246,7 @@ public:
     ///
     /// \param position Position of the sound in the scene
     ///
-    /// \see getPosition
+    /// \see `getPosition`
     ///
     ////////////////////////////////////////////////////////////
     void setPosition(const Vector3f& position);
@@ -171,7 +261,7 @@ public:
     ///
     /// \param direction Direction of the sound in the scene
     ///
-    /// \see getDirection
+    /// \see `getDirection`
     ///
     ////////////////////////////////////////////////////////////
     void setDirection(const Vector3f& direction);
@@ -180,11 +270,11 @@ public:
     /// \brief Set the cone properties of the sound in the audio scene
     ///
     /// The cone defines how directional attenuation is applied.
-    /// The default cone of a sound is {2 * PI, 2 * PI, 1}.
+    /// The default cone of a sound is (2 * PI, 2 * PI, 1).
     ///
     /// \param cone Cone properties of the sound in the scene
     ///
-    /// \see getCone
+    /// \see `getCone`
     ///
     ////////////////////////////////////////////////////////////
     void setCone(const Cone& cone);
@@ -199,7 +289,7 @@ public:
     ///
     /// \param velocity Velocity of the sound in the scene
     ///
-    /// \see getVelocity
+    /// \see `getVelocity`
     ///
     ////////////////////////////////////////////////////////////
     void setVelocity(const Vector3f& velocity);
@@ -212,7 +302,7 @@ public:
     ///
     /// \param factor New doppler factor to apply to the sound
     ///
-    /// \see getDopplerFactor
+    /// \see `getDopplerFactor`
     ///
     ////////////////////////////////////////////////////////////
     void setDopplerFactor(float factor);
@@ -229,7 +319,7 @@ public:
     ///
     /// \param factor New directional attenuation factor to apply to the sound
     ///
-    /// \see getDirectionalAttenuationFactor
+    /// \see `getDirectionalAttenuationFactor`
     ///
     ////////////////////////////////////////////////////////////
     void setDirectionalAttenuationFactor(float factor);
@@ -241,11 +331,11 @@ public:
     /// be played the same way regardless of the position of the listener.
     /// This can be useful for non-spatialized sounds, sounds that are
     /// produced by the listener, or sounds attached to it.
-    /// The default value is false (position is absolute).
+    /// The default value is `false` (position is absolute).
     ///
-    /// \param relative True to set the position relative, false to set it absolute
+    /// \param relative `true` to set the position relative, `false` to set it absolute
     ///
-    /// \see isRelativeToListener
+    /// \see `isRelativeToListener`
     ///
     ////////////////////////////////////////////////////////////
     void setRelativeToListener(bool relative);
@@ -262,7 +352,7 @@ public:
     ///
     /// \param distance New minimum distance of the sound
     ///
-    /// \see getMinDistance, setAttenuation
+    /// \see `getMinDistance`, `setAttenuation`
     ///
     ////////////////////////////////////////////////////////////
     void setMinDistance(float distance);
@@ -279,7 +369,7 @@ public:
     ///
     /// \param distance New maximum distance of the sound
     ///
-    /// \see getMaxDistance, setAttenuation
+    /// \see `getMaxDistance`, `setAttenuation`
     ///
     ////////////////////////////////////////////////////////////
     void setMaxDistance(float distance);
@@ -293,7 +383,7 @@ public:
     ///
     /// \param gain New minimum gain of the sound
     ///
-    /// \see getMinGain, setAttenuation
+    /// \see `getMinGain`, `setAttenuation`
     ///
     ////////////////////////////////////////////////////////////
     void setMinGain(float gain);
@@ -307,7 +397,7 @@ public:
     ///
     /// \param gain New maximum gain of the sound
     ///
-    /// \see getMaxGain, setAttenuation
+    /// \see `getMaxGain`, `setAttenuation`
     ///
     ////////////////////////////////////////////////////////////
     void setMaxGain(float gain);
@@ -326,171 +416,182 @@ public:
     ///
     /// \param attenuation New attenuation factor of the sound
     ///
-    /// \see getAttenuation, setMinDistance
+    /// \see `getAttenuation`, `setMinDistance`
     ///
     ////////////////////////////////////////////////////////////
     void setAttenuation(float attenuation);
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Set the effect processor to be applied to the sound
+    ///
+    /// The effect processor is a callable that will be called
+    /// with sound data to be processed.
+    ///
+    /// \param effectProcessor The effect processor to attach to this sound, attach an empty processor to disable processing
+    ///
+    ////////////////////////////////////////////////////////////
+    virtual void setEffectProcessor(EffectProcessor effectProcessor);
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the pitch of the sound
     ///
     /// \return Pitch of the sound
     ///
-    /// \see setPitch
+    /// \see `setPitch`
     ///
     ////////////////////////////////////////////////////////////
-    float getPitch() const;
+    [[nodiscard]] float getPitch() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the pan of the sound
     ///
     /// \return Pan of the sound
     ///
-    /// \see setPan
+    /// \see `setPan`
     ///
     ////////////////////////////////////////////////////////////
-    float getPan() const;
+    [[nodiscard]] float getPan() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the volume of the sound
     ///
     /// \return Volume of the sound, in the range [0, 100]
     ///
-    /// \see setVolume
+    /// \see `setVolume`
     ///
     ////////////////////////////////////////////////////////////
-    float getVolume() const;
+    [[nodiscard]] float getVolume() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Tell whether spatialization of the sound is enabled
     ///
-    /// \return True if spatialization is enabled, false if it's disabled
+    /// \return `true` if spatialization is enabled, `false` if it's disabled
     ///
-    /// \see setSpatializationEnabled
+    /// \see `setSpatializationEnabled`
     ///
     ////////////////////////////////////////////////////////////
-    bool isSpatializationEnabled() const;
+    [[nodiscard]] bool isSpatializationEnabled() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the 3D position of the sound in the audio scene
     ///
     /// \return Position of the sound
     ///
-    /// \see setPosition
+    /// \see `setPosition`
     ///
     ////////////////////////////////////////////////////////////
-    Vector3f getPosition() const;
+    [[nodiscard]] Vector3f getPosition() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the 3D direction of the sound in the audio scene
     ///
     /// \return Direction of the sound
     ///
-    /// \see setDirection
+    /// \see `setDirection`
     ///
     ////////////////////////////////////////////////////////////
-    Vector3f getDirection() const;
+    [[nodiscard]] Vector3f getDirection() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the cone properties of the sound in the audio scene
     ///
     /// \return Cone properties of the sound
     ///
-    /// \see setCone
+    /// \see `setCone`
     ///
     ////////////////////////////////////////////////////////////
-    Cone getCone() const;
+    [[nodiscard]] Cone getCone() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the 3D velocity of the sound in the audio scene
     ///
     /// \return Velocity of the sound
     ///
-    /// \see setVelocity
+    /// \see `setVelocity`
     ///
     ////////////////////////////////////////////////////////////
-    Vector3f getVelocity() const;
+    [[nodiscard]] Vector3f getVelocity() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the doppler factor of the sound
     ///
     /// \return Doppler factor of the sound
     ///
-    /// \see setDopplerFactor
+    /// \see `setDopplerFactor`
     ///
     ////////////////////////////////////////////////////////////
-    float getDopplerFactor() const;
+    [[nodiscard]] float getDopplerFactor() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the directional attenuation factor of the sound
     ///
     /// \return Directional attenuation factor of the sound
     ///
-    /// \see setDirectionalAttenuationFactor
+    /// \see `setDirectionalAttenuationFactor`
     ///
     ////////////////////////////////////////////////////////////
-    float getDirectionalAttenuationFactor() const;
+    [[nodiscard]] float getDirectionalAttenuationFactor() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Tell whether the sound's position is relative to the
     ///        listener or is absolute
     ///
-    /// \return True if the position is relative, false if it's absolute
+    /// \return `true` if the position is relative, `false` if it's absolute
     ///
-    /// \see setRelativeToListener
+    /// \see `setRelativeToListener`
     ///
     ////////////////////////////////////////////////////////////
-    bool isRelativeToListener() const;
+    [[nodiscard]] bool isRelativeToListener() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the minimum distance of the sound
     ///
     /// \return Minimum distance of the sound
     ///
-    /// \see setMinDistance, getAttenuation
+    /// \see `setMinDistance`, `getAttenuation`
     ///
     ////////////////////////////////////////////////////////////
-    float getMinDistance() const;
+    [[nodiscard]] float getMinDistance() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the maximum distance of the sound
     ///
     /// \return Maximum distance of the sound
     ///
-    /// \see setMaxDistance, getAttenuation
+    /// \see `setMaxDistance`, `getAttenuation`
     ///
     ////////////////////////////////////////////////////////////
-    float getMaxDistance() const;
+    [[nodiscard]] float getMaxDistance() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the minimum gain of the sound
     ///
     /// \return Minimum gain of the sound
     ///
-    /// \see setMinGain, getAttenuation
+    /// \see `setMinGain`, `getAttenuation`
     ///
     ////////////////////////////////////////////////////////////
-    float getMinGain() const;
+    [[nodiscard]] float getMinGain() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the maximum gain of the sound
     ///
     /// \return Maximum gain of the sound
     ///
-    /// \see setMaxGain, getAttenuation
+    /// \see `setMaxGain`, `getAttenuation`
     ///
     ////////////////////////////////////////////////////////////
-    float getMaxGain() const;
+    [[nodiscard]] float getMaxGain() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the attenuation factor of the sound
     ///
     /// \return Attenuation factor of the sound
     ///
-    /// \see setAttenuation, getMinDistance
+    /// \see `setAttenuation`, `getMinDistance`
     ///
     ////////////////////////////////////////////////////////////
-    float getAttenuation() const;
+    [[nodiscard]] float getAttenuation() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Overload of assignment operator
@@ -509,7 +610,7 @@ public:
     /// it if it was paused, and restarts it from the beginning if
     /// it was already playing.
     ///
-    /// \see pause, stop
+    /// \see `pause`, `stop`
     ///
     ////////////////////////////////////////////////////////////
     virtual void play() = 0;
@@ -520,7 +621,7 @@ public:
     /// This function pauses the source if it was playing,
     /// otherwise (source already paused or stopped) it has no effect.
     ///
-    /// \see play, stop
+    /// \see `play`, `stop`
     ///
     ////////////////////////////////////////////////////////////
     virtual void pause() = 0;
@@ -530,9 +631,9 @@ public:
     ///
     /// This function stops the source if it was playing or paused,
     /// and does nothing if it was already stopped.
-    /// It also resets the playing position (unlike pause()).
+    /// It also resets the playing position (unlike `pause()`).
     ///
-    /// \see play, pause
+    /// \see `play`, `pause`
     ///
     ////////////////////////////////////////////////////////////
     virtual void stop() = 0;
@@ -543,7 +644,7 @@ public:
     /// \return Current status of the sound
     ///
     ////////////////////////////////////////////////////////////
-    virtual Status getStatus() const = 0;
+    [[nodiscard]] virtual Status getStatus() const = 0;
 
 protected:
     ////////////////////////////////////////////////////////////
@@ -561,7 +662,7 @@ private:
     /// \return The sound object
     ///
     ////////////////////////////////////////////////////////////
-    virtual void* getSound() const = 0;
+    [[nodiscard]] virtual void* getSound() const = 0;
 };
 
 // NOLINTEND(readability-make-member-function-const)
@@ -572,7 +673,7 @@ private:
 /// \class sf::SoundSource
 /// \ingroup audio
 ///
-/// sf::SoundSource is not meant to be used directly, it
+/// `sf::SoundSource` is not meant to be used directly, it
 /// only serves as a common base for all audio objects
 /// that can live in the audio environment.
 ///
@@ -580,6 +681,6 @@ private:
 /// volume, position, attenuation, etc. All of them can be
 /// changed at any time with no impact on performances.
 ///
-/// \see sf::Sound, sf::SoundStream
+/// \see `sf::Sound`, `sf::SoundStream`
 ///
 ////////////////////////////////////////////////////////////

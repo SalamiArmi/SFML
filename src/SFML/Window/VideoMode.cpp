@@ -35,9 +35,7 @@
 namespace sf
 {
 ////////////////////////////////////////////////////////////
-VideoMode::VideoMode(const Vector2u& modeSize, unsigned int modeBitsPerPixel) :
-size(modeSize),
-bitsPerPixel(modeBitsPerPixel)
+VideoMode::VideoMode(Vector2u modeSize, unsigned int modeBitsPerPixel) : size(modeSize), bitsPerPixel(modeBitsPerPixel)
 {
 }
 
@@ -96,15 +94,11 @@ bool operator<(const VideoMode& left, const VideoMode& right)
         {
             return left.size.y < right.size.y;
         }
-        else
-        {
-            return left.size.x < right.size.x;
-        }
+
+        return left.size.x < right.size.x;
     }
-    else
-    {
-        return left.bitsPerPixel < right.bitsPerPixel;
-    }
+
+    return left.bitsPerPixel < right.bitsPerPixel;
 }
 
 

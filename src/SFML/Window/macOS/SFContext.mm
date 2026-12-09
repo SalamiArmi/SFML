@@ -45,7 +45,9 @@ SFContext::SFContext(SFContext* shared)
 {
     const AutoreleasePool pool;
     // Create the context
-    createContext(shared, VideoMode::getDesktopMode().bitsPerPixel, ContextSettings(0, 0, 0));
+    createContext(shared,
+                  VideoMode::getDesktopMode().bitsPerPixel,
+                  ContextSettings{0 /* depthBits */, 0 /* stencilBits */, 0 /* antiAliasingLevel */});
 }
 
 
@@ -63,7 +65,7 @@ SFContext::SFContext(SFContext* shared, const ContextSettings& settings, const W
 
 
 ////////////////////////////////////////////////////////////
-SFContext::SFContext(SFContext* shared, const ContextSettings& settings, const Vector2u& size)
+SFContext::SFContext(SFContext* shared, const ContextSettings& settings, Vector2u size)
 {
     const AutoreleasePool pool;
     // Ensure the process is setup in order to create a valid window.
@@ -126,11 +128,9 @@ bool SFContext::makeCurrent(bool current)
         [m_context makeCurrentContext];
         return m_context == [NSOpenGLContext currentContext]; // Should be true.
     }
-    else
-    {
-        [NSOpenGLContext clearCurrentContext];
-        return m_context != [NSOpenGLContext currentContext]; // Should be true.
-    }
+
+    [NSOpenGLContext clearCurrentContext];
+    return m_context != [NSOpenGLContext currentContext]; // Should be true.
 }
 
 
@@ -146,7 +146,7 @@ void SFContext::display()
 void SFContext::setVerticalSyncEnabled(bool enabled)
 {
     const AutoreleasePool pool;
-    const GLint           swapInterval = enabled ? 1 : 0;
+    const GLint           swapInterval = enabled;
 
     [m_context setValues:&swapInterval forParameter:NSOpenGLCPSwapInterval];
 }
@@ -180,7 +180,7 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
     attrs.push_back(NSOpenGLPFAStencilSize);
     attrs.push_back(static_cast<NSOpenGLPixelFormatAttribute>(m_settings.stencilBits));
 
-    if (m_settings.antialiasingLevel > 0)
+    if (m_settings.antiAliasingLevel > 0)
     {
         /*
          * Antialiasing techniques are described in the
@@ -202,7 +202,7 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
 
         // Antialiasing level
         attrs.push_back(NSOpenGLPFASamples);
-        attrs.push_back(static_cast<NSOpenGLPixelFormatAttribute>(m_settings.antialiasingLevel));
+        attrs.push_back(static_cast<NSOpenGLPixelFormatAttribute>(m_settings.antiAliasingLevel));
 
         // No software renderer - only hardware renderer
         attrs.push_back(NSOpenGLPFAAccelerated);
@@ -215,9 +215,7 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
 
     // 1.x/2.x are mapped to 2.1 since Apple only support that legacy version.
     // >=3.0 are mapped to a 3.2 core profile.
-    const bool legacy = m_settings.majorVersion < 3;
-
-    if (legacy)
+    if (m_settings.majorVersion < 3)
     {
         m_settings.attributeFlags &= ~static_cast<unsigned int>(ContextSettings::Core);
         m_settings.majorVersion = 2;
@@ -229,7 +227,7 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
     {
         if (!(m_settings.attributeFlags & ContextSettings::Core))
         {
-            sf::err() << "Warning. Compatibility profile not supported on this platform." << std::endl;
+            err() << "Warning. Compatibility profile not supported on this platform." << std::endl;
             m_settings.attributeFlags |= ContextSettings::Core;
         }
         m_settings.majorVersion = 3;
@@ -240,13 +238,13 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
 
     if (m_settings.attributeFlags & ContextSettings::Debug)
     {
-        sf::err() << "Warning. OpenGL debugging not supported on this platform." << std::endl;
+        err() << "Warning. OpenGL debugging not supported on this platform." << std::endl;
         m_settings.attributeFlags &= ~static_cast<unsigned int>(ContextSettings::Debug);
     }
 
     attrs.push_back(static_cast<NSOpenGLPixelFormatAttribute>(0)); // end of array
 
-    // All OS X pixel formats are sRGB capable
+    // All macOS pixel formats are sRGB capable
     m_settings.sRgbCapable = true;
 
     // Create the pixel format.
@@ -254,7 +252,7 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
 
     if (pixFmt == nil)
     {
-        sf::err() << "Error. Unable to find a suitable pixel format." << std::endl;
+        err() << "Error. Unable to find a suitable pixel format." << std::endl;
         return;
     }
 
@@ -267,7 +265,7 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
 
         if (sharedContext == [NSOpenGLContext currentContext])
         {
-            sf::err() << "Failed to deactivate shared context before sharing" << std::endl;
+            err() << "Failed to deactivate shared context before sharing" << std::endl;
             return;
         }
     }
@@ -277,13 +275,13 @@ void SFContext::createContext(SFContext* shared, unsigned int bitsPerPixel, cons
 
     if (m_context == nil)
     {
-        sf::err() << "Error. Unable to create the context. Retrying without shared context." << std::endl;
+        err() << "Error. Unable to create the context. Retrying without shared context." << std::endl;
         m_context = [[NSOpenGLContext alloc] initWithFormat:pixFmt shareContext:nil];
 
         if (m_context == nil)
-            sf::err() << "Error. Unable to create the context." << std::endl;
+            err() << "Error. Unable to create the context." << std::endl;
         else
-            sf::err() << "Warning. New context created without shared context." << std::endl;
+            err() << "Warning. New context created without shared context." << std::endl;
     }
 
     // Free up.

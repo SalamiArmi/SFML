@@ -45,7 +45,7 @@ namespace sf
 class RenderTarget;
 
 ////////////////////////////////////////////////////////////
-/// \brief Define a set of one or more 2D primitives
+/// \brief Set of one or more 2D primitives
 ///
 ////////////////////////////////////////////////////////////
 class SFML_GRAPHICS_API VertexArray : public Drawable
@@ -74,39 +74,39 @@ public:
     /// \return Number of vertices in the array
     ///
     ////////////////////////////////////////////////////////////
-    std::size_t getVertexCount() const;
+    [[nodiscard]] std::size_t getVertexCount() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get a read-write access to a vertex by its index
     ///
-    /// This function doesn't check \a index, it must be in range
-    /// [0, getVertexCount() - 1]. The behavior is undefined
+    /// This function doesn't check `index`, it must be in range
+    /// [0, `getVertexCount()` - 1]. The behavior is undefined
     /// otherwise.
     ///
     /// \param index Index of the vertex to get
     ///
-    /// \return Reference to the index-th vertex
+    /// \return Reference to the `index`-th vertex
     ///
-    /// \see getVertexCount
+    /// \see `getVertexCount`
     ///
     ////////////////////////////////////////////////////////////
-    Vertex& operator[](std::size_t index);
+    [[nodiscard]] Vertex& operator[](std::size_t index);
 
     ////////////////////////////////////////////////////////////
     /// \brief Get a read-only access to a vertex by its index
     ///
-    /// This function doesn't check \a index, it must be in range
-    /// [0, getVertexCount() - 1]. The behavior is undefined
+    /// This function doesn't check `index`, it must be in range
+    /// [0, `getVertexCount()` - 1]. The behavior is undefined
     /// otherwise.
     ///
     /// \param index Index of the vertex to get
     ///
-    /// \return Const reference to the index-th vertex
+    /// \return Const reference to the `index`-th vertex
     ///
-    /// \see getVertexCount
+    /// \see `getVertexCount`
     ///
     ////////////////////////////////////////////////////////////
-    const Vertex& operator[](std::size_t index) const;
+    [[nodiscard]] const Vertex& operator[](std::size_t index) const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Clear the vertex array
@@ -122,10 +122,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Resize the vertex array
     ///
-    /// If \a vertexCount is greater than the current size, the previous
+    /// If `vertexCount` is greater than the current size, the previous
     /// vertices are kept and new (default-constructed) vertices are
     /// added.
-    /// If \a vertexCount is less than the current size, existing vertices
+    /// If `vertexCount` is less than the current size, existing vertices
     /// are removed from the array.
     ///
     /// \param vertexCount New size of the array (number of vertices)
@@ -149,7 +149,7 @@ public:
     /// \li As points
     /// \li As lines
     /// \li As triangles
-    /// The default primitive type is sf::PrimitiveType::Points.
+    /// The default primitive type is `sf::PrimitiveType::Points`.
     ///
     /// \param type Type of primitive
     ///
@@ -162,7 +162,7 @@ public:
     /// \return Primitive type
     ///
     ////////////////////////////////////////////////////////////
-    PrimitiveType getPrimitiveType() const;
+    [[nodiscard]] PrimitiveType getPrimitiveType() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief Compute the bounding rectangle of the vertex array
@@ -173,7 +173,7 @@ public:
     /// \return Bounding rectangle of the vertex array
     ///
     ////////////////////////////////////////////////////////////
-    FloatRect getBounds() const;
+    [[nodiscard]] FloatRect getBounds() const;
 
 private:
     ////////////////////////////////////////////////////////////
@@ -199,10 +199,10 @@ private:
 /// \class sf::VertexArray
 /// \ingroup graphics
 ///
-/// sf::VertexArray is a very simple wrapper around a dynamic
+/// `sf::VertexArray` is a very simple wrapper around a dynamic
 /// array of vertices and a primitives type.
 ///
-/// It inherits sf::Drawable, but unlike other drawables it
+/// It inherits `sf::Drawable`, but unlike other drawables it
 /// is not transformable.
 ///
 /// Example:
@@ -216,6 +216,6 @@ private:
 /// window.draw(lines);
 /// \endcode
 ///
-/// \see sf::Vertex
+/// \see `sf::Vertex`
 ///
 ////////////////////////////////////////////////////////////

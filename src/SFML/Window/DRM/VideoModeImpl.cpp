@@ -38,10 +38,7 @@ std::vector<VideoMode> VideoModeImpl::getFullscreenModes()
 {
     std::vector<VideoMode> modes;
 
-    const Drm&          drm  = DRMContext::getDRM();
-    drmModeConnectorPtr conn = drm.savedConnector;
-
-    if (conn)
+    if (const auto* conn = DRMContext::getDRM().savedConnector)
     {
         for (int i = 0; i < conn->count_modes; i++)
             modes.push_back(VideoMode({conn->modes[i].hdisplay, conn->modes[i].vdisplay}));
@@ -56,12 +53,9 @@ std::vector<VideoMode> VideoModeImpl::getFullscreenModes()
 ////////////////////////////////////////////////////////////
 VideoMode VideoModeImpl::getDesktopMode()
 {
-    const Drm&         drm = DRMContext::getDRM();
-    drmModeModeInfoPtr ptr = drm.mode;
-    if (ptr)
-        return VideoMode({ptr->hdisplay, ptr->vdisplay});
-    else
-        return VideoMode({0, 0});
+    const Drm&               drm = DRMContext::getDRM();
+    const drmModeModeInfoPtr ptr = drm.mode ? drm.mode : &drm.originalCrtc->mode;
+    return VideoMode({ptr->hdisplay, ptr->vdisplay});
 }
 
 } // namespace sf::priv

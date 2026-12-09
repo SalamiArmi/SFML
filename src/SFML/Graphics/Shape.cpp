@@ -37,7 +37,7 @@
 namespace
 {
 // Compute the normal of a segment
-sf::Vector2f computeNormal(const sf::Vector2f& p1, const sf::Vector2f& p2)
+sf::Vector2f computeNormal(sf::Vector2f p1, sf::Vector2f p2)
 {
     sf::Vector2f normal = (p2 - p1).perpendicular();
     const float  length = normal.length();
@@ -88,7 +88,7 @@ const IntRect& Shape::getTextureRect() const
 
 
 ////////////////////////////////////////////////////////////
-void Shape::setFillColor(const Color& color)
+void Shape::setFillColor(Color color)
 {
     m_fillColor = color;
     updateFillColors();
@@ -96,14 +96,14 @@ void Shape::setFillColor(const Color& color)
 
 
 ////////////////////////////////////////////////////////////
-const Color& Shape::getFillColor() const
+Color Shape::getFillColor() const
 {
     return m_fillColor;
 }
 
 
 ////////////////////////////////////////////////////////////
-void Shape::setOutlineColor(const Color& color)
+void Shape::setOutlineColor(Color color)
 {
     m_outlineColor = color;
     updateOutlineColors();
@@ -111,7 +111,7 @@ void Shape::setOutlineColor(const Color& color)
 
 
 ////////////////////////////////////////////////////////////
-const Color& Shape::getOutlineColor() const
+Color Shape::getOutlineColor() const
 {
     return m_outlineColor;
 }
@@ -203,8 +203,8 @@ void Shape::update()
     const std::size_t count = getPointCount();
     if (count < 3)
     {
-        m_vertices.resize(0);
-        m_outlineVertices.resize(0);
+        m_vertices.clear();
+        m_outlineVertices.clear();
         return;
     }
 
@@ -265,16 +265,14 @@ void Shape::updateTexCoords()
 {
     const FloatRect convertedTextureRect(m_textureRect);
 
+    // Make sure not to divide by zero when the points are aligned on a vertical or horizontal line
+    const Vector2f safeInsideSize(m_insideBounds.size.x > 0 ? m_insideBounds.size.x : 1.f,
+                                  m_insideBounds.size.y > 0 ? m_insideBounds.size.y : 1.f);
+
     for (std::size_t i = 0; i < m_vertices.getVertexCount(); ++i)
     {
-        const float xratio      = m_insideBounds.width > 0
-                                      ? (m_vertices[i].position.x - m_insideBounds.left) / m_insideBounds.width
-                                      : 0;
-        const float yratio      = m_insideBounds.height > 0
-                                      ? (m_vertices[i].position.y - m_insideBounds.top) / m_insideBounds.height
-                                      : 0;
-        m_vertices[i].texCoords = convertedTextureRect.getPosition() +
-                                  convertedTextureRect.getSize().cwiseMul({xratio, yratio});
+        const Vector2f ratio    = (m_vertices[i].position - m_insideBounds.position).componentWiseDiv(safeInsideSize);
+        m_vertices[i].texCoords = convertedTextureRect.position + convertedTextureRect.size.componentWiseMul(ratio);
     }
 }
 

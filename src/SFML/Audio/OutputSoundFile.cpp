@@ -29,9 +29,25 @@
 #include <SFML/Audio/SoundFileFactory.hpp>
 #include <SFML/Audio/SoundFileWriter.hpp>
 
+#include <SFML/System/Err.hpp>
+#include <SFML/System/Exception.hpp>
+
+#include <cassert>
+
 
 namespace sf
 {
+////////////////////////////////////////////////////////////
+OutputSoundFile::OutputSoundFile(const std::filesystem::path&     filename,
+                                 unsigned int                     sampleRate,
+                                 unsigned int                     channelCount,
+                                 const std::vector<SoundChannel>& channelMap)
+{
+    if (!openFromFile(filename, sampleRate, channelCount, channelMap))
+        throw sf::Exception("Failed to open output sound file");
+}
+
+
 ////////////////////////////////////////////////////////////
 bool OutputSoundFile::openFromFile(const std::filesystem::path&     filename,
                                    unsigned int                     sampleRate,
@@ -44,11 +60,15 @@ bool OutputSoundFile::openFromFile(const std::filesystem::path&     filename,
     // Find a suitable writer for the file type
     m_writer = SoundFileFactory::createWriterFromFilename(filename);
     if (!m_writer)
+    {
+        // Error message generated in called function.
         return false;
+    }
 
     // Pass the stream to the reader
     if (!m_writer->open(filename, sampleRate, channelCount, channelMap))
     {
+        err() << "Failed to open output sound file from file (writer open failure)" << std::endl;
         close();
         return false;
     }
@@ -60,7 +80,9 @@ bool OutputSoundFile::openFromFile(const std::filesystem::path&     filename,
 ////////////////////////////////////////////////////////////
 void OutputSoundFile::write(const std::int16_t* samples, std::uint64_t count)
 {
-    if (m_writer && samples && count)
+    assert(m_writer);
+
+    if (samples && count)
         m_writer->write(samples, count);
 }
 

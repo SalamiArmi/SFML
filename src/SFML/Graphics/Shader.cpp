@@ -34,11 +34,13 @@
 #include <SFML/Window/GlResource.hpp>
 
 #include <SFML/System/Err.hpp>
+#include <SFML/System/Exception.hpp>
 #include <SFML/System/InputStream.hpp>
 #include <SFML/System/Utils.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <SFML/System/Vector3.hpp>
 
+#include <array>
 #include <fstream>
 #include <iomanip>
 #include <ostream>
@@ -51,8 +53,8 @@
 
 #if defined(SFML_SYSTEM_MACOS) || defined(SFML_SYSTEM_IOS)
 
-#define castToGlHandle(x)   reinterpret_cast<GLEXT_GLhandle>(static_cast<ptrdiff_t>(x))
-#define castFromGlHandle(x) static_cast<unsigned int>(reinterpret_cast<ptrdiff_t>(x))
+#define castToGlHandle(x)   reinterpret_cast<GLEXT_GLhandle>(std::ptrdiff_t{x})
+#define castFromGlHandle(x) static_cast<unsigned int>(reinterpret_cast<std::ptrdiff_t>(x))
 
 #else
 
@@ -66,7 +68,7 @@ namespace
 // Retrieve the maximum number of texture units available
 std::size_t getMaxTextureUnits()
 {
-    static const GLint maxUnits = []()
+    static const GLint maxUnits = []
     {
         GLint value = 0;
         glCheck(glGetIntegerv(GLEXT_GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &value));
@@ -80,8 +82,7 @@ std::size_t getMaxTextureUnits()
 // Read the contents of a file into an array of char
 bool getFileContents(const std::filesystem::path& filename, std::vector<char>& buffer)
 {
-    std::ifstream file(filename, std::ios_base::binary);
-    if (file)
+    if (auto file = std::ifstream(filename, std::ios_base::binary))
     {
         file.seekg(0, std::ios_base::end);
         const std::ifstream::pos_type size = file.tellg();
@@ -94,29 +95,27 @@ bool getFileContents(const std::filesystem::path& filename, std::vector<char>& b
         buffer.push_back('\0');
         return true;
     }
-    else
-    {
-        return false;
-    }
+
+    return false;
 }
 
 // Read the contents of a stream into an array of char
 bool getStreamContents(sf::InputStream& stream, std::vector<char>& buffer)
 {
-    bool               success = false;
-    const std::int64_t size    = stream.getSize();
-    if (size > 0)
+    bool                success = false;
+    const std::optional size    = stream.getSize();
+    if (size > std::size_t{0})
     {
-        buffer.resize(static_cast<std::size_t>(size));
+        buffer.resize(*size);
 
-        if (stream.seek(0) == -1)
+        if (!stream.seek(0).has_value())
         {
             sf::err() << "Failed to seek shader stream" << std::endl;
             return false;
         }
 
-        const std::int64_t read = stream.read(buffer.data(), size);
-        success                 = (read == size);
+        const std::optional read = stream.read(buffer.data(), *size);
+        success                  = (read == size);
     }
     buffer.push_back('\0');
     return success;
@@ -186,7 +185,7 @@ struct Shader::UniformBinder
         if (currentProgram)
         {
             // Enable program object
-            glCheck(savedProgram = GLEXT_glGetHandle(GLEXT_GL_PROGRAM_OBJECT));
+            savedProgram = glCheck(GLEXT_glGetHandle(GLEXT_GL_PROGRAM_OBJECT));
             if (currentProgram != savedProgram)
                 glCheck(GLEXT_glUseProgramObject(currentProgram));
 
@@ -226,6 +225,80 @@ struct Shader::UniformBinder
 
 
 ////////////////////////////////////////////////////////////
+Shader::Shader(const std::filesystem::path& filename, Type type)
+{
+    if (!loadFromFile(filename, type))
+        throw sf::Exception("Failed to load shader from file");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(const std::filesystem::path& vertexShaderFilename, const std::filesystem::path& fragmentShaderFilename)
+{
+    if (!loadFromFile(vertexShaderFilename, fragmentShaderFilename))
+        throw sf::Exception("Failed to load shader from files");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(const std::filesystem::path& vertexShaderFilename,
+               const std::filesystem::path& geometryShaderFilename,
+               const std::filesystem::path& fragmentShaderFilename)
+{
+    if (!loadFromFile(vertexShaderFilename, geometryShaderFilename, fragmentShaderFilename))
+        throw sf::Exception("Failed to load shader from files");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(std::string_view shader, Type type)
+{
+    if (!loadFromMemory(shader, type))
+        throw sf::Exception("Failed to load shader from memory");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(std::string_view vertexShader, std::string_view fragmentShader)
+{
+    if (!loadFromMemory(vertexShader, fragmentShader))
+        throw sf::Exception("Failed to load shader from memory");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(std::string_view vertexShader, std::string_view geometryShader, std::string_view fragmentShader)
+{
+    if (!loadFromMemory(vertexShader, geometryShader, fragmentShader))
+        throw sf::Exception("Failed to load shader from memory");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(InputStream& stream, Type type)
+{
+    if (!loadFromStream(stream, type))
+        throw sf::Exception("Failed to load shader from stream");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(InputStream& vertexShaderStream, InputStream& fragmentShaderStream)
+{
+    if (!loadFromStream(vertexShaderStream, fragmentShaderStream))
+        throw sf::Exception("Failed to load shader from streams");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(InputStream& vertexShaderStream, InputStream& geometryShaderStream, InputStream& fragmentShaderStream)
+{
+    if (!loadFromStream(vertexShaderStream, geometryShaderStream, fragmentShaderStream))
+        throw sf::Exception("Failed to load shader from streams");
+}
+
+
+////////////////////////////////////////////////////////////
 Shader::~Shader()
 {
     const TransientContextLock lock;
@@ -237,7 +310,7 @@ Shader::~Shader()
 
 ////////////////////////////////////////////////////////////
 Shader::Shader(Shader&& source) noexcept :
-m_shaderProgram(std::exchange(source.m_shaderProgram, 0U)),
+m_shaderProgram(std::exchange(source.m_shaderProgram, 0u)),
 m_currentTexture(std::exchange(source.m_currentTexture, -1)),
 m_textures(std::move(source.m_textures)),
 m_uniforms(std::move(source.m_uniforms))
@@ -252,16 +325,16 @@ Shader& Shader::operator=(Shader&& right) noexcept
     {
         return *this;
     }
-    // Explicit scope for RAII
+
+    if (m_shaderProgram)
     {
         // Destroy effect program
         const TransientContextLock lock;
-        if (m_shaderProgram)
-            glCheck(GLEXT_glDeleteObject(castToGlHandle(m_shaderProgram)));
+        glCheck(GLEXT_glDeleteObject(castToGlHandle(m_shaderProgram)));
     }
 
     // Move the contents of right.
-    m_shaderProgram  = std::exchange(right.m_shaderProgram, 0U);
+    m_shaderProgram  = std::exchange(right.m_shaderProgram, 0u);
     m_currentTexture = std::exchange(right.m_currentTexture, -1);
     m_textures       = std::move(right.m_textures);
     m_uniforms       = std::move(right.m_uniforms);
@@ -281,11 +354,12 @@ bool Shader::loadFromFile(const std::filesystem::path& filename, Type type)
 
     // Compile the shader program
     if (type == Type::Vertex)
-        return compile(shader.data(), nullptr, nullptr);
-    else if (type == Type::Geometry)
-        return compile(nullptr, shader.data(), nullptr);
-    else
-        return compile(nullptr, nullptr, shader.data());
+        return compile(shader.data(), {}, {});
+
+    if (type == Type::Geometry)
+        return compile({}, shader.data(), {});
+
+    return compile({}, {}, shader.data());
 }
 
 
@@ -310,7 +384,7 @@ bool Shader::loadFromFile(const std::filesystem::path& vertexShaderFilename,
     }
 
     // Compile the shader program
-    return compile(vertexShader.data(), nullptr, fragmentShader.data());
+    return compile(vertexShader.data(), {}, fragmentShader.data());
 }
 
 
@@ -349,31 +423,32 @@ bool Shader::loadFromFile(const std::filesystem::path& vertexShaderFilename,
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::loadFromMemory(const std::string& shader, Type type)
+bool Shader::loadFromMemory(std::string_view shader, Type type)
 {
     // Compile the shader program
     if (type == Type::Vertex)
-        return compile(shader.c_str(), nullptr, nullptr);
-    else if (type == Type::Geometry)
-        return compile(nullptr, shader.c_str(), nullptr);
-    else
-        return compile(nullptr, nullptr, shader.c_str());
+        return compile(shader, {}, {});
+
+    if (type == Type::Geometry)
+        return compile({}, shader, {});
+
+    return compile({}, {}, shader);
 }
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::loadFromMemory(const std::string& vertexShader, const std::string& fragmentShader)
+bool Shader::loadFromMemory(std::string_view vertexShader, std::string_view fragmentShader)
 {
     // Compile the shader program
-    return compile(vertexShader.c_str(), nullptr, fragmentShader.c_str());
+    return compile(vertexShader, {}, fragmentShader);
 }
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::loadFromMemory(const std::string& vertexShader, const std::string& geometryShader, const std::string& fragmentShader)
+bool Shader::loadFromMemory(std::string_view vertexShader, std::string_view geometryShader, std::string_view fragmentShader)
 {
     // Compile the shader program
-    return compile(vertexShader.c_str(), geometryShader.c_str(), fragmentShader.c_str());
+    return compile(vertexShader, geometryShader, fragmentShader);
 }
 
 
@@ -390,11 +465,12 @@ bool Shader::loadFromStream(InputStream& stream, Type type)
 
     // Compile the shader program
     if (type == Type::Vertex)
-        return compile(shader.data(), nullptr, nullptr);
-    else if (type == Type::Geometry)
-        return compile(nullptr, shader.data(), nullptr);
-    else
-        return compile(nullptr, nullptr, shader.data());
+        return compile(shader.data(), {}, {});
+
+    if (type == Type::Geometry)
+        return compile({}, shader.data(), {});
+
+    return compile({}, {}, shader.data());
 }
 
 
@@ -418,7 +494,7 @@ bool Shader::loadFromStream(InputStream& vertexShaderStream, InputStream& fragme
     }
 
     // Compile the shader program
-    return compile(vertexShader.data(), nullptr, fragmentShader.data());
+    return compile(vertexShader.data(), {}, fragmentShader.data());
 }
 
 
@@ -464,7 +540,7 @@ void Shader::setUniform(const std::string& name, float x)
 
 
 ////////////////////////////////////////////////////////////
-void Shader::setUniform(const std::string& name, const Glsl::Vec2& v)
+void Shader::setUniform(const std::string& name, Glsl::Vec2 v)
 {
     const UniformBinder binder(*this, name);
     if (binder.location != -1)
@@ -500,7 +576,7 @@ void Shader::setUniform(const std::string& name, int x)
 
 
 ////////////////////////////////////////////////////////////
-void Shader::setUniform(const std::string& name, const Glsl::Ivec2& v)
+void Shader::setUniform(const std::string& name, Glsl::Ivec2 v)
 {
     const UniformBinder binder(*this, name);
     if (binder.location != -1)
@@ -534,7 +610,7 @@ void Shader::setUniform(const std::string& name, bool x)
 
 
 ////////////////////////////////////////////////////////////
-void Shader::setUniform(const std::string& name, const Glsl::Bvec2& v)
+void Shader::setUniform(const std::string& name, Glsl::Bvec2 v)
 {
     setUniform(name, Glsl::Ivec2(v));
 }
@@ -559,7 +635,7 @@ void Shader::setUniform(const std::string& name, const Glsl::Mat3& matrix)
 {
     const UniformBinder binder(*this, name);
     if (binder.location != -1)
-        glCheck(GLEXT_glUniformMatrix3fv(binder.location, 1, GL_FALSE, matrix.array));
+        glCheck(GLEXT_glUniformMatrix3fv(binder.location, 1, GL_FALSE, matrix.array.data()));
 }
 
 
@@ -568,40 +644,40 @@ void Shader::setUniform(const std::string& name, const Glsl::Mat4& matrix)
 {
     const UniformBinder binder(*this, name);
     if (binder.location != -1)
-        glCheck(GLEXT_glUniformMatrix4fv(binder.location, 1, GL_FALSE, matrix.array));
+        glCheck(GLEXT_glUniformMatrix4fv(binder.location, 1, GL_FALSE, matrix.array.data()));
 }
 
 
 ////////////////////////////////////////////////////////////
 void Shader::setUniform(const std::string& name, const Texture& texture)
 {
-    if (m_shaderProgram)
+    if (!m_shaderProgram)
+        return;
+
+    const TransientContextLock lock;
+
+    // Find the location of the variable in the shader
+    const int location = getUniformLocation(name);
+    if (location != -1)
     {
-        const TransientContextLock lock;
-
-        // Find the location of the variable in the shader
-        const int location = getUniformLocation(name);
-        if (location != -1)
+        // Store the location -> texture mapping
+        const auto it = m_textures.find(location);
+        if (it == m_textures.end())
         {
-            // Store the location -> texture mapping
-            const auto it = m_textures.find(location);
-            if (it == m_textures.end())
+            // New entry, make sure there are enough texture units
+            if (m_textures.size() + 1 >= getMaxTextureUnits())
             {
-                // New entry, make sure there are enough texture units
-                if (m_textures.size() + 1 >= getMaxTextureUnits())
-                {
-                    err() << "Impossible to use texture " << std::quoted(name)
-                          << " for shader: all available texture units are used" << std::endl;
-                    return;
-                }
+                err() << "Impossible to use texture " << std::quoted(name)
+                      << " for shader: all available texture units are used" << std::endl;
+                return;
+            }
 
-                m_textures[location] = &texture;
-            }
-            else
-            {
-                // Location already used, just replace the texture
-                it->second = &texture;
-            }
+            m_textures[location] = &texture;
+        }
+        else
+        {
+            // Location already used, just replace the texture
+            it->second = &texture;
         }
     }
 }
@@ -610,13 +686,13 @@ void Shader::setUniform(const std::string& name, const Texture& texture)
 ////////////////////////////////////////////////////////////
 void Shader::setUniform(const std::string& name, CurrentTextureType)
 {
-    if (m_shaderProgram)
-    {
-        const TransientContextLock lock;
+    if (!m_shaderProgram)
+        return;
 
-        // Find the location of the variable in the shader
-        m_currentTexture = getUniformLocation(name);
-    }
+    const TransientContextLock lock;
+
+    // Find the location of the variable in the shader
+    m_currentTexture = getUniformLocation(name);
 }
 
 
@@ -665,11 +741,11 @@ void Shader::setUniformArray(const std::string& name, const Glsl::Vec4* vectorAr
 ////////////////////////////////////////////////////////////
 void Shader::setUniformArray(const std::string& name, const Glsl::Mat3* matrixArray, std::size_t length)
 {
-    const std::size_t matrixSize = 3 * 3;
+    static const std::size_t matrixSize = matrixArray[0].array.size();
 
     std::vector<float> contiguous(matrixSize * length);
     for (std::size_t i = 0; i < length; ++i)
-        priv::copyMatrix(matrixArray[i].array, matrixSize, &contiguous[matrixSize * i]);
+        priv::copyMatrix(matrixArray[i].array.data(), matrixSize, &contiguous[matrixSize * i]);
 
     const UniformBinder binder(*this, name);
     if (binder.location != -1)
@@ -680,11 +756,11 @@ void Shader::setUniformArray(const std::string& name, const Glsl::Mat3* matrixAr
 ////////////////////////////////////////////////////////////
 void Shader::setUniformArray(const std::string& name, const Glsl::Mat4* matrixArray, std::size_t length)
 {
-    const std::size_t matrixSize = 4 * 4;
+    static const std::size_t matrixSize = matrixArray[0].array.size();
 
     std::vector<float> contiguous(matrixSize * length);
     for (std::size_t i = 0; i < length; ++i)
-        priv::copyMatrix(matrixArray[i].array, matrixSize, &contiguous[matrixSize * i]);
+        priv::copyMatrix(matrixArray[i].array.data(), matrixSize, &contiguous[matrixSize * i]);
 
     const UniformBinder binder(*this, name);
     if (binder.location != -1)
@@ -735,12 +811,12 @@ void Shader::bind(const Shader* shader)
 ////////////////////////////////////////////////////////////
 bool Shader::isAvailable()
 {
-    static const bool available = []()
+    static const bool available = []
     {
         const TransientContextLock contextLock;
 
         // Make sure that extensions are initialized
-        sf::priv::ensureExtensionsInit();
+        priv::ensureExtensionsInit();
 
         return GLEXT_multitexture && GLEXT_shading_language_100 && GLEXT_shader_objects && GLEXT_vertex_shader &&
                GLEXT_fragment_shader;
@@ -753,12 +829,12 @@ bool Shader::isAvailable()
 ////////////////////////////////////////////////////////////
 bool Shader::isGeometryAvailable()
 {
-    static const bool available = []()
+    static const bool available = []
     {
         const TransientContextLock contextLock;
 
         // Make sure that extensions are initialized
-        sf::priv::ensureExtensionsInit();
+        priv::ensureExtensionsInit();
 
         return isAvailable() && (GLEXT_geometry_shader4 || GLEXT_GL_VERSION_3_2);
     }();
@@ -768,7 +844,7 @@ bool Shader::isGeometryAvailable()
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::compile(const char* vertexShaderCode, const char* geometryShaderCode, const char* fragmentShaderCode)
+bool Shader::compile(std::string_view vertexShaderCode, std::string_view geometryShaderCode, std::string_view fragmentShaderCode)
 {
     const TransientContextLock lock;
 
@@ -781,10 +857,73 @@ bool Shader::compile(const char* vertexShaderCode, const char* geometryShaderCod
     }
 
     // Make sure we can use geometry shaders
-    if (geometryShaderCode && !isGeometryAvailable())
+    if (!geometryShaderCode.empty() && !isGeometryAvailable())
     {
         err() << "Failed to create a shader: your system doesn't support geometry shaders "
               << "(you should test Shader::isGeometryAvailable() before trying to use geometry shaders)" << std::endl;
+        return false;
+    }
+
+    // Create the program
+    const GLEXT_GLhandle shaderProgram = glCheck(GLEXT_glCreateProgramObject());
+
+    // Helper function for shader creation
+    const auto createAndAttachShader =
+        [shaderProgram](GLenum shaderType, const char* shaderTypeStr, std::string_view shaderCode)
+    {
+        // Create and compile the shader
+        const GLEXT_GLhandle shader           = glCheck(GLEXT_glCreateShaderObject(shaderType));
+        const GLcharARB*     sourceCode       = shaderCode.data();
+        const auto           sourceCodeLength = static_cast<GLint>(shaderCode.length());
+        glCheck(GLEXT_glShaderSource(shader, 1, &sourceCode, &sourceCodeLength));
+        glCheck(GLEXT_glCompileShader(shader));
+
+        // Check the compile log
+        GLint success = 0;
+        glCheck(GLEXT_glGetObjectParameteriv(shader, GLEXT_GL_OBJECT_COMPILE_STATUS, &success));
+        if (success == GL_FALSE)
+        {
+            std::array<char, 1024> log{};
+            glCheck(GLEXT_glGetInfoLog(shader, static_cast<GLsizei>(log.size()), nullptr, log.data()));
+            err() << "Failed to compile " << shaderTypeStr << " shader:" << '\n' << log.data() << std::endl;
+            glCheck(GLEXT_glDeleteObject(shader));
+            glCheck(GLEXT_glDeleteObject(shaderProgram));
+            return false;
+        }
+
+        // Attach the shader to the program, and delete it (not needed anymore)
+        glCheck(GLEXT_glAttachObject(shaderProgram, shader));
+        glCheck(GLEXT_glDeleteObject(shader));
+        return true;
+    };
+
+    // Create the vertex shader if needed
+    if (!vertexShaderCode.empty())
+        if (!createAndAttachShader(GLEXT_GL_VERTEX_SHADER, "vertex", vertexShaderCode))
+            return false;
+
+    // Create the geometry shader if needed
+    if (!geometryShaderCode.empty())
+        if (!createAndAttachShader(GLEXT_GL_GEOMETRY_SHADER, "geometry", geometryShaderCode))
+            return false;
+
+    // Create the fragment shader if needed
+    if (!fragmentShaderCode.empty())
+        if (!createAndAttachShader(GLEXT_GL_FRAGMENT_SHADER, "fragment", fragmentShaderCode))
+            return false;
+
+    // Link the program
+    glCheck(GLEXT_glLinkProgram(shaderProgram));
+
+    // Check the link log
+    GLint success = 0;
+    glCheck(GLEXT_glGetObjectParameteriv(shaderProgram, GLEXT_GL_OBJECT_LINK_STATUS, &success));
+    if (success == GL_FALSE)
+    {
+        std::array<char, 1024> log{};
+        glCheck(GLEXT_glGetInfoLog(shaderProgram, static_cast<GLsizei>(log.size()), nullptr, log.data()));
+        err() << "Failed to link shader:" << '\n' << log.data() << std::endl;
+        glCheck(GLEXT_glDeleteObject(shaderProgram));
         return false;
     }
 
@@ -799,105 +938,6 @@ bool Shader::compile(const char* vertexShaderCode, const char* geometryShaderCod
     m_currentTexture = -1;
     m_textures.clear();
     m_uniforms.clear();
-
-    // Create the program
-    GLEXT_GLhandle shaderProgram{};
-    glCheck(shaderProgram = GLEXT_glCreateProgramObject());
-
-    // Create the vertex shader if needed
-    if (vertexShaderCode)
-    {
-        // Create and compile the shader
-        GLEXT_GLhandle vertexShader{};
-        glCheck(vertexShader = GLEXT_glCreateShaderObject(GLEXT_GL_VERTEX_SHADER));
-        glCheck(GLEXT_glShaderSource(vertexShader, 1, &vertexShaderCode, nullptr));
-        glCheck(GLEXT_glCompileShader(vertexShader));
-
-        // Check the compile log
-        GLint success = 0;
-        glCheck(GLEXT_glGetObjectParameteriv(vertexShader, GLEXT_GL_OBJECT_COMPILE_STATUS, &success));
-        if (success == GL_FALSE)
-        {
-            char log[1024];
-            glCheck(GLEXT_glGetInfoLog(vertexShader, sizeof(log), nullptr, log));
-            err() << "Failed to compile vertex shader:" << '\n' << log << std::endl;
-            glCheck(GLEXT_glDeleteObject(vertexShader));
-            glCheck(GLEXT_glDeleteObject(shaderProgram));
-            return false;
-        }
-
-        // Attach the shader to the program, and delete it (not needed anymore)
-        glCheck(GLEXT_glAttachObject(shaderProgram, vertexShader));
-        glCheck(GLEXT_glDeleteObject(vertexShader));
-    }
-
-    // Create the geometry shader if needed
-    if (geometryShaderCode)
-    {
-        // Create and compile the shader
-        const GLEXT_GLhandle geometryShader = GLEXT_glCreateShaderObject(GLEXT_GL_GEOMETRY_SHADER);
-        glCheck(GLEXT_glShaderSource(geometryShader, 1, &geometryShaderCode, nullptr));
-        glCheck(GLEXT_glCompileShader(geometryShader));
-
-        // Check the compile log
-        GLint success = 0;
-        glCheck(GLEXT_glGetObjectParameteriv(geometryShader, GLEXT_GL_OBJECT_COMPILE_STATUS, &success));
-        if (success == GL_FALSE)
-        {
-            char log[1024];
-            glCheck(GLEXT_glGetInfoLog(geometryShader, sizeof(log), nullptr, log));
-            err() << "Failed to compile geometry shader:" << '\n' << log << std::endl;
-            glCheck(GLEXT_glDeleteObject(geometryShader));
-            glCheck(GLEXT_glDeleteObject(shaderProgram));
-            return false;
-        }
-
-        // Attach the shader to the program, and delete it (not needed anymore)
-        glCheck(GLEXT_glAttachObject(shaderProgram, geometryShader));
-        glCheck(GLEXT_glDeleteObject(geometryShader));
-    }
-
-    // Create the fragment shader if needed
-    if (fragmentShaderCode)
-    {
-        // Create and compile the shader
-        GLEXT_GLhandle fragmentShader{};
-        glCheck(fragmentShader = GLEXT_glCreateShaderObject(GLEXT_GL_FRAGMENT_SHADER));
-        glCheck(GLEXT_glShaderSource(fragmentShader, 1, &fragmentShaderCode, nullptr));
-        glCheck(GLEXT_glCompileShader(fragmentShader));
-
-        // Check the compile log
-        GLint success = 0;
-        glCheck(GLEXT_glGetObjectParameteriv(fragmentShader, GLEXT_GL_OBJECT_COMPILE_STATUS, &success));
-        if (success == GL_FALSE)
-        {
-            char log[1024];
-            glCheck(GLEXT_glGetInfoLog(fragmentShader, sizeof(log), nullptr, log));
-            err() << "Failed to compile fragment shader:" << '\n' << log << std::endl;
-            glCheck(GLEXT_glDeleteObject(fragmentShader));
-            glCheck(GLEXT_glDeleteObject(shaderProgram));
-            return false;
-        }
-
-        // Attach the shader to the program, and delete it (not needed anymore)
-        glCheck(GLEXT_glAttachObject(shaderProgram, fragmentShader));
-        glCheck(GLEXT_glDeleteObject(fragmentShader));
-    }
-
-    // Link the program
-    glCheck(GLEXT_glLinkProgram(shaderProgram));
-
-    // Check the link log
-    GLint success = 0;
-    glCheck(GLEXT_glGetObjectParameteriv(shaderProgram, GLEXT_GL_OBJECT_LINK_STATUS, &success));
-    if (success == GL_FALSE)
-    {
-        char log[1024];
-        glCheck(GLEXT_glGetInfoLog(shaderProgram, sizeof(log), nullptr, log));
-        err() << "Failed to link shader:" << '\n' << log << std::endl;
-        glCheck(GLEXT_glDeleteObject(shaderProgram));
-        return false;
-    }
 
     m_shaderProgram = castFromGlHandle(shaderProgram);
 
@@ -936,17 +976,15 @@ int Shader::getUniformLocation(const std::string& name)
         // Already in cache, return it
         return it->second;
     }
-    else
-    {
-        // Not in cache, request the location from OpenGL
-        const int location = GLEXT_glGetUniformLocation(castToGlHandle(m_shaderProgram), name.c_str());
-        m_uniforms.emplace(name, location);
 
-        if (location == -1)
-            err() << "Uniform " << std::quoted(name) << " not found in shader" << std::endl;
+    // Not in cache, request the location from OpenGL
+    const int location = GLEXT_glGetUniformLocation(castToGlHandle(m_shaderProgram), name.c_str());
+    m_uniforms.try_emplace(name, location);
 
-        return location;
-    }
+    if (location == -1)
+        err() << "Uniform " << std::quoted(name) << " not found in shader" << std::endl;
+
+    return location;
 }
 
 } // namespace sf
@@ -957,6 +995,74 @@ int Shader::getUniformLocation(const std::string& name)
 
 namespace sf
 {
+////////////////////////////////////////////////////////////
+Shader::Shader(const std::filesystem::path& /* filename */, Type /* type */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(const std::filesystem::path& /* vertexShaderFilename */,
+               const std::filesystem::path& /* fragmentShaderFilename */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(const std::filesystem::path& /* vertexShaderFilename */,
+               const std::filesystem::path& /* geometryShaderFilename */,
+               const std::filesystem::path& /* fragmentShaderFilename */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(std::string_view /* shader */, Type /* type */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(std::string_view /* vertexShader */, std::string_view /* fragmentShader */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(std::string_view /* vertexShader */, std::string_view /* geometryShader */, std::string_view /* fragmentShader */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(InputStream& /* stream */, Type /* type */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(InputStream& /* vertexShaderStream */, InputStream& /* fragmentShaderStream */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
+////////////////////////////////////////////////////////////
+Shader::Shader(InputStream& /* vertexShaderStream */,
+               InputStream& /* geometryShaderStream */,
+               InputStream& /* fragmentShaderStream */)
+{
+    throw sf::Exception("Shaders are not supported with OpenGL ES 1");
+}
+
+
 ////////////////////////////////////////////////////////////
 Shader::~Shader() = default;
 
@@ -994,23 +1100,23 @@ bool Shader::loadFromFile(const std::filesystem::path& /* vertexShaderFilename *
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::loadFromMemory(const std::string& /* shader */, Type /* type */)
+bool Shader::loadFromMemory(std::string_view /* shader */, Type /* type */)
 {
     return false;
 }
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::loadFromMemory(const std::string& /* vertexShader */, const std::string& /* fragmentShader */)
+bool Shader::loadFromMemory(std::string_view /* vertexShader */, std::string_view /* fragmentShader */)
 {
     return false;
 }
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::loadFromMemory(const std::string& /* vertexShader */,
-                            const std::string& /* geometryShader */,
-                            const std::string& /* fragmentShader */)
+bool Shader::loadFromMemory(std::string_view /* vertexShader */,
+                            std::string_view /* geometryShader */,
+                            std::string_view /* fragmentShader */)
 {
     return false;
 }
@@ -1046,7 +1152,7 @@ void Shader::setUniform(const std::string& /* name */, float)
 
 
 ////////////////////////////////////////////////////////////
-void Shader::setUniform(const std::string& /* name */, const Glsl::Vec2&)
+void Shader::setUniform(const std::string& /* name */, Glsl::Vec2)
 {
 }
 
@@ -1070,7 +1176,7 @@ void Shader::setUniform(const std::string& /* name */, int)
 
 
 ////////////////////////////////////////////////////////////
-void Shader::setUniform(const std::string& /* name */, const Glsl::Ivec2&)
+void Shader::setUniform(const std::string& /* name */, Glsl::Ivec2)
 {
 }
 
@@ -1094,7 +1200,7 @@ void Shader::setUniform(const std::string& /* name */, bool)
 
 
 ////////////////////////////////////////////////////////////
-void Shader::setUniform(const std::string& /* name */, const Glsl::Bvec2&)
+void Shader::setUniform(const std::string& /* name */, Glsl::Bvec2)
 {
 }
 
@@ -1199,7 +1305,9 @@ bool Shader::isGeometryAvailable()
 
 
 ////////////////////////////////////////////////////////////
-bool Shader::compile(const char* /* vertexShaderCode */, const char* /* geometryShaderCode */, const char* /* fragmentShaderCode */)
+bool Shader::compile(std::string_view /* vertexShaderCode */,
+                     std::string_view /* geometryShaderCode */,
+                     std::string_view /* fragmentShaderCode */)
 {
     return false;
 }

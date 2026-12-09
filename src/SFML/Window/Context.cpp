@@ -33,6 +33,8 @@
 #include <ostream>
 #include <utility>
 
+#include <cassert>
+
 
 namespace
 {
@@ -113,8 +115,8 @@ const Context* Context::getActiveContext()
     // We have to check that the last activated sf::Context is still active (a RenderTarget activation may have deactivated it)
     if (currentContext && currentContext->m_context.get() == priv::GlContext::getActiveContext())
         return currentContext;
-    else
-        return nullptr;
+
+    return nullptr;
 }
 
 
@@ -126,7 +128,7 @@ std::uint64_t Context::getActiveContextId()
 
 
 ////////////////////////////////////////////////////////////
-bool Context::isExtensionAvailable(const char* name)
+bool Context::isExtensionAvailable(std::string_view name)
 {
     return priv::GlContext::isExtensionAvailable(name);
 }
@@ -135,13 +137,13 @@ bool Context::isExtensionAvailable(const char* name)
 ////////////////////////////////////////////////////////////
 GlFunctionPointer Context::getFunction(const char* name)
 {
+    assert(name && "Context::getFunction Name must not be null");
     return priv::GlContext::getFunction(name);
 }
 
 
 ////////////////////////////////////////////////////////////
-Context::Context(const ContextSettings& settings, const Vector2u& size) :
-m_context(priv::GlContext::create(settings, size))
+Context::Context(const ContextSettings& settings, Vector2u size) : m_context(priv::GlContext::create(settings, size))
 {
     if (!setActive(true))
         err() << "Failed to set context as active during construction" << std::endl;

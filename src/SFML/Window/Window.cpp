@@ -63,24 +63,29 @@ Window::Window(WindowHandle handle, const ContextSettings& settings)
 
 
 ////////////////////////////////////////////////////////////
-Window::~Window()
-{
-    close();
-}
+Window::~Window() = default;
+
+
+////////////////////////////////////////////////////////////
+Window::Window(Window&&) noexcept = default;
+
+
+////////////////////////////////////////////////////////////
+Window& Window::operator=(Window&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
 void Window::create(VideoMode mode, const String& title, std::uint32_t style, State state)
 {
-    Window::create(mode, title, style, state, ContextSettings());
+    Window::create(mode, title, style, state, ContextSettings{});
 }
 
 
 ////////////////////////////////////////////////////////////
 void Window::create(VideoMode mode, const String& title, std::uint32_t style, State state, const ContextSettings& settings)
 {
-    // Delegate to base class for creation logic
-    WindowBase::create(mode, style, state);
+    // Ensure the open window is closed first
+    close();
 
     // Recreate the window implementation
     m_impl = priv::WindowImpl::create(mode, title, style, state, settings);
@@ -94,18 +99,29 @@ void Window::create(VideoMode mode, const String& title, std::uint32_t style, St
 
 
 ////////////////////////////////////////////////////////////
+void Window::create(VideoMode mode, const String& title, State state)
+{
+    Window::create(mode, title, sf::Style::Default, state, ContextSettings{});
+}
+
+
+////////////////////////////////////////////////////////////
+void Window::create(VideoMode mode, const String& title, State state, const ContextSettings& settings)
+{
+    Window::create(mode, title, sf::Style::Default, state, settings);
+}
+
+
+////////////////////////////////////////////////////////////
 void Window::create(WindowHandle handle)
 {
-    Window::create(handle, ContextSettings());
+    Window::create(handle, ContextSettings{});
 }
 
 
 ////////////////////////////////////////////////////////////
 void Window::create(WindowHandle handle, const ContextSettings& settings)
 {
-    // Destroy the previous window implementation
-    close();
-
     // Recreate the window implementation
     WindowBase::create(handle);
 
@@ -131,7 +147,7 @@ void Window::close()
 ////////////////////////////////////////////////////////////
 const ContextSettings& Window::getSettings() const
 {
-    static constexpr ContextSettings empty(0, 0, 0);
+    static constexpr ContextSettings empty{/* depthBits */ 0, /* stencilBits */ 0, /* antiAliasingLevel */ 0};
 
     return m_context ? m_context->getSettings() : empty;
 }
@@ -164,16 +180,12 @@ bool Window::setActive(bool active) const
         {
             return true;
         }
-        else
-        {
-            err() << "Failed to activate the window's context" << std::endl;
-            return false;
-        }
-    }
-    else
-    {
+
+        err() << "Failed to activate the window's context" << std::endl;
         return false;
     }
+
+    return false;
 }
 
 

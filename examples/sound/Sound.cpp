@@ -6,6 +6,8 @@
 #include <iostream>
 
 
+namespace
+{
 ////////////////////////////////////////////////////////////
 /// Play a sound
 ///
@@ -13,9 +15,7 @@
 void playSound()
 {
     // Load a sound buffer from a wav file
-    sf::SoundBuffer buffer;
-    if (!buffer.loadFromFile("resources/killdeer.wav"))
-        return;
+    const sf::SoundBuffer buffer("resources/killdeer.wav");
 
     // Display sound information
     std::cout << "killdeer.wav:" << '\n'
@@ -48,9 +48,7 @@ void playSound()
 void playMusic(const std::filesystem::path& filename)
 {
     // Load an ogg music file
-    sf::Music music;
-    if (!music.openFromFile("resources" / filename))
-        return;
+    sf::Music music("resources" / filename);
 
     // Display music information
     std::cout << filename << ":" << '\n'
@@ -73,6 +71,7 @@ void playMusic(const std::filesystem::path& filename)
 
     std::cout << '\n' << std::endl;
 }
+} // namespace
 
 
 ////////////////////////////////////////////////////////////

@@ -30,6 +30,7 @@
 #include <SFML/Graphics/RenderTextureImplFBO.hpp>
 
 #include <SFML/System/Err.hpp>
+#include <SFML/System/Exception.hpp>
 
 #include <memory>
 #include <ostream>
@@ -41,6 +42,14 @@ namespace sf
 {
 ////////////////////////////////////////////////////////////
 RenderTexture::RenderTexture() = default;
+
+
+////////////////////////////////////////////////////////////
+RenderTexture::RenderTexture(Vector2u size, const ContextSettings& settings)
+{
+    if (!resize(size, settings))
+        throw sf::Exception("Failed to create render texture");
+}
 
 
 ////////////////////////////////////////////////////////////
@@ -56,13 +65,11 @@ RenderTexture& RenderTexture::operator=(RenderTexture&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
-bool RenderTexture::create(const Vector2u& size, const ContextSettings& settings)
+bool RenderTexture::resize(Vector2u size, const ContextSettings& settings)
 {
-    // Set texture to be in sRGB scale if requested
-    m_texture.setSrgb(settings.sRgbCapable);
-
     // Create the texture
-    if (!m_texture.create(size))
+    // Set texture to be in sRGB scale if requested
+    if (!m_texture.resize(size, settings.sRgbCapable))
     {
         err() << "Impossible to create render texture (failed to create the target texture)" << std::endl;
         return false;
@@ -99,16 +106,14 @@ bool RenderTexture::create(const Vector2u& size, const ContextSettings& settings
 
 
 ////////////////////////////////////////////////////////////
-unsigned int RenderTexture::getMaximumAntialiasingLevel()
+unsigned int RenderTexture::getMaximumAntiAliasingLevel()
 {
     if (priv::RenderTextureImplFBO::isAvailable())
     {
-        return priv::RenderTextureImplFBO::getMaximumAntialiasingLevel();
+        return priv::RenderTextureImplFBO::getMaximumAntiAliasingLevel();
     }
-    else
-    {
-        return priv::RenderTextureImplDefault::getMaximumAntialiasingLevel();
-    }
+
+    return priv::RenderTextureImplDefault::getMaximumAntiAliasingLevel();
 }
 
 
@@ -161,26 +166,26 @@ bool RenderTexture::setActive(bool active)
 ////////////////////////////////////////////////////////////
 void RenderTexture::display()
 {
-    if (m_impl)
-    {
-        if (priv::RenderTextureImplFBO::isAvailable())
-        {
-            // Perform a RenderTarget-only activation if we are using FBOs
-            if (!RenderTarget::setActive())
-                return;
-        }
-        else
-        {
-            // Perform a full activation if we are not using FBOs
-            if (!setActive())
-                return;
-        }
+    if (!m_impl)
+        return;
 
-        // Update the target texture
-        m_impl->updateTexture(m_texture.m_texture);
-        m_texture.m_pixelsFlipped = true;
-        m_texture.invalidateMipmap();
+    if (priv::RenderTextureImplFBO::isAvailable())
+    {
+        // Perform a RenderTarget-only activation if we are using FBOs
+        if (!RenderTarget::setActive())
+            return;
     }
+    else
+    {
+        // Perform a full activation if we are not using FBOs
+        if (!setActive())
+            return;
+    }
+
+    // Update the target texture
+    m_impl->updateTexture(m_texture.m_texture);
+    m_texture.m_pixelsFlipped = true;
+    m_texture.invalidateMipmap();
 }
 
 
@@ -194,7 +199,7 @@ Vector2u RenderTexture::getSize() const
 ////////////////////////////////////////////////////////////
 bool RenderTexture::isSrgb() const
 {
-    assert(m_impl && "Must call RenderTexture::create first");
+    assert(m_impl && "RenderTexture::isSrgb() Must first initialize render texture");
     return m_impl->isSrgb();
 }
 

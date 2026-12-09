@@ -35,7 +35,7 @@
 namespace sf
 {
 ////////////////////////////////////////////////////////////
-/// \brief Define a point with color and texture coordinates
+/// \brief Point with color and texture coordinates
 ///
 /// By default, the vertex color is white and texture coordinates are (0, 0).
 ///
@@ -45,9 +45,9 @@ struct Vertex
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    Vector2f position{};          //!< 2D position of the vertex
+    Vector2f position;            //!< 2D position of the vertex
     Color    color{Color::White}; //!< Color of the vertex
-    Vector2f texCoords{};         //!< Coordinates of the texture's pixel to map to the vertex
+    Vector2f texCoords{}; //!< Coordinates of the texture's pixel to map to the vertex NOLINT(readability-redundant-member-init)
 };
 
 } // namespace sf
@@ -113,10 +113,10 @@ struct Vertex
 /// \endcode
 ///
 ///
-/// Note: although texture coordinates are supposed to be an integer
+/// Note: Although texture coordinates are supposed to be an integer
 /// amount of pixels, their type is float because of some buggy graphics
 /// drivers that are not able to process integer coordinates correctly.
 ///
-/// \see sf::VertexArray
+/// \see `sf::VertexArray`
 ///
 ////////////////////////////////////////////////////////////

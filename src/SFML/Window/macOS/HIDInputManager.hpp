@@ -98,7 +98,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Try to convert a character into a SFML key code
     ///
-    /// Return sf::Keyboard::Key::Unknown if it doesn't match any 'localized' keys.
+    /// Return `sf::Keyboard::Key::Unknown` if it doesn't match any 'localized' keys.
     ///
     /// By 'localized' we mean keys that depend on the keyboard layout
     /// and might not be the same as the US keycode for some countries
@@ -106,7 +106,7 @@ public:
     /// US keyboard layouts.)
     ///
     ////////////////////////////////////////////////////////////
-    static Keyboard::Key localizedKey(UniChar ch);
+    static Keyboard::Key localizedKey(char16_t ch);
 
     ////////////////////////////////////////////////////////////
     /// \brief Opposite transformation as localizedKeys
@@ -116,16 +116,16 @@ public:
     /// Some returned value are specific to macOS.
     ///
     ////////////////////////////////////////////////////////////
-    static UniChar toUnicode(Keyboard::Key key);
+    static char16_t toUnicode(Keyboard::Key key);
 
     ////////////////////////////////////////////////////////////
     /// \brief Try to convert a virtual keycode (HID level) into a
     /// SFML scancode.
     ///
-    /// Return sf::Keyboard::Scan::Unknown if the keycode is unknown.
+    /// Return `sf::Keyboard::Scan::Unknown` if the keycode is unknown.
     ///
     ////////////////////////////////////////////////////////////
-    static Keyboard::Scancode nonLocalizedKey(UniChar virtualKeycode);
+    static Keyboard::Scancode nonLocalizedKey(char16_t virtualKeycode);
 
     ////////////////////////////////////////////////////////////
     /// \copydoc sf::Keyboard::isKeyPressed(Key)
@@ -253,7 +253,7 @@ private:
     ///
     /// \param elements HID elements mapping to this key
     ///
-    /// \return True if the key is pressed, false otherwise
+    /// \return `true` if the key is pressed, `false` otherwise
     ///
     /// \see isKeyPressed, isMouseButtonPressed
     ///
@@ -286,7 +286,8 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    IOHIDManagerRef                                                       m_manager{}; ///< Underlying HID Manager
+    IOHIDManagerRef m_manager{};         ///< Underlying HID Manager
+    bool            m_keysInitialized{}; ///< Has initializeKeyboard been called at least once?
     EnumArray<Keyboard::Scancode, IOHIDElements, Keyboard::ScancodeCount> m_keys; ///< All the keys on any connected keyboard
     EnumArray<Keyboard::Key, Keyboard::Scancode, Keyboard::KeyCount> m_keyToScancodeMapping{}; ///< Mapping from Key to Scancode
     EnumArray<Keyboard::Scancode, Keyboard::Key, Keyboard::ScancodeCount> m_scancodeToKeyMapping{}; ///< Mapping from Scancode to Key

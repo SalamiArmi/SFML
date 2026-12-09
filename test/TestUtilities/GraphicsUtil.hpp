@@ -11,6 +11,8 @@
 namespace sf
 {
 struct BlendMode;
+enum class StencilComparison;
+enum class StencilUpdateOperation;
 struct StencilMode;
 class Color;
 class Transform;
@@ -19,8 +21,10 @@ template <typename>
 class Rect;
 
 std::ostream& operator<<(std::ostream& os, const BlendMode& blendMode);
+std::ostream& operator<<(std::ostream& os, const StencilComparison& comparison);
+std::ostream& operator<<(std::ostream& os, const StencilUpdateOperation& updateOperation);
 std::ostream& operator<<(std::ostream& os, const StencilMode& stencilMode);
-std::ostream& operator<<(std::ostream& os, const Color& color);
+std::ostream& operator<<(std::ostream& os, Color color);
 std::ostream& operator<<(std::ostream& os, const Transform& transform);
 
 template <typename T>
@@ -32,6 +36,5 @@ bool operator==(const sf::Transform& lhs, const Approx<sf::Transform>& rhs);
 template <typename T>
 bool operator==(const sf::Rect<T>& lhs, const Approx<sf::Rect<T>>& rhs)
 {
-    return lhs.left == Approx(rhs.value.left) && lhs.top == Approx(rhs.value.top) &&
-           lhs.width == Approx(rhs.value.width) && lhs.height == Approx(rhs.value.height);
+    return lhs.position == Approx(rhs.value.position) && lhs.size == Approx(rhs.value.size);
 }
